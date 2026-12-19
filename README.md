@@ -7,3 +7,22 @@
 - コンセプト: [docs/concept.md](docs/concept.md)
 - 試作（ブラウザで動く HTML）: [proto/2026-12-19-ripikin.html](proto/2026-12-19-ripikin.html)。試作のページは claude.ai の Artifact「リピ筋 試作」
 - 出どころ: factory の試作（2026-12-19、Shinya の依頼）。台帳は automation-loop の `ledger/proto.jsonl`
+
+## アプリ（`app/`）
+- SwiftUI / iOS 17 以上 / iPhone のみ。Bundle ID は `com.asapapalab.RipiKin`
+- `app/RipiKin.xcodeproj` は [XcodeGen](https://github.com/yonaskolb/XcodeGen) で `app/project.yml` から作っています。生成した pbxproj もコミットしているので、開くだけなら XcodeGen は要りません
+- ターゲットやビルド設定を変えるときは `app/project.yml` を直してから作り直します（Xcode の画面で直した設定は、作り直すと消えます）
+
+```bash
+cd app && xcodegen generate
+```
+
+- `app/RipiKin/` と `app/RipiKinTests/` は file-system synchronized groups なので、新しい `.swift` はフォルダに置くだけでターゲットに入ります（作り直しは不要）
+- マイク・音声認識の利用目的は `project.yml` の `INFOPLIST_KEY_*` に書いています（Info.plist のファイルは置かず、ビルド時に生成）
+
+### テスト
+ユニットテストは Swift Testing（`import Testing`）。
+
+```bash
+xcodebuild test -project app/RipiKin.xcodeproj -scheme RipiKin -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
+```
