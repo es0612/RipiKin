@@ -1,0 +1,57 @@
+name: RipiKin
+options:
+  bundleIdPrefix: com.asapapalab
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: UUD4WPFJTD
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  RipiKin:
+    type: application
+    platform: iOS
+    sources:
+      - path: RipiKin
+        type: syncedFolder
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.asapapalab.RipiKin
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: リピ筋
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: まねして話した英語を採点するためにマイクを使います
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: 話した英語を文字にして採点するために音声認識を使います
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic
+  RipiKinTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: RipiKinTests
+        type: syncedFolder
+    dependencies:
+      - target: RipiKin
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.asapapalab.RipiKinTests
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/RipiKin.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/RipiKin
+        BUNDLE_LOADER: $(TEST_HOST)
+schemes:
+  RipiKin:
+    build:
+      targets:
+        RipiKin: all
+        RipiKinTests: [test]
+    test:
+      targets:
+        - RipiKinTests
