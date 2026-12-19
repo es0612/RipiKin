@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>リピ筋 試作</title>
+<meta name="claude:search" content="英語のリピート問題だけを練習するアプリの試作。英文を聞いて声でまねし、単語ごとに自動で採点され、同じ文を繰り返し、できたら自動でレベルが上がる。長い文は区切って少しずつ伸ばす練習ができる。青地に白とライムの、スピーキング練習アプリのモックアップ。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;800&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#1f5fe0,#0b1f4d);--ink:#fff;--lime:#d6ff3d;--card:light-dark(#fff,#13285c);--cink:light-dark(#0d1b3d,#eef3ff);--soft:light-dark(#eaf0ff,#1b356f);--bad:#ff5b4a;--good:#1fbf6b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+@media(max-width:600px){dl{grid-template-columns:minmax(0,1fr);gap:4px}dd{margin-bottom:10px}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1180px;margin:auto;padding:28px 16px 48px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:36px;align-items:start}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.app{order:-1}}
+h1{font:800 clamp(36px,6vw,52px)/1.05 Rubik,"Zen Kaku Gothic New",sans-serif;margin:.1em 0 .3em}
+h1 small{display:block;font-size:17px;font-weight:500;opacity:.85;margin-top:8px;font-family:"Zen Kaku Gothic New",sans-serif}
+.lead{font-size:18px;max-width:34em}
+dl{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px 14px;margin:22px 0;background:var(--card);color:var(--cink);padding:18px;border-radius:18px}
+dt{font-weight:700}dd{margin:0}
+ol{padding-left:1.3em;margin:0}li{margin:.2em 0}
+.next{background:var(--lime);color:#0d1b3d;padding:16px 18px;border-radius:18px;margin-top:18px}
+.next b{display:block;font-size:18px}
+.note{font-size:13px;opacity:.85;margin-top:14px}
+.app{background:var(--card);color:var(--cink);border-radius:30px;padding:18px;box-shadow:0 18px 40px #0005}
+.top{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.lv{font:800 28px/1 Rubik,sans-serif}
+.lv span{font-size:14px;font-weight:500;font-family:"Zen Kaku Gothic New",sans-serif;opacity:.7;margin-left:6px}
+.meter{height:10px;background:var(--soft);border-radius:9px;overflow:hidden;margin:10px 0 4px}
+.meter i{display:block;height:100%;background:var(--good);width:0;transition:width .4s}
+.cap{font-size:13px;opacity:.75}
+.stage{background:var(--soft);border-radius:22px;padding:18px;margin:14px 0;min-height:230px}
+.mode{font-size:13px;font-weight:700;color:#1f5fe0}
+:root[data-theme=dark] .mode{color:var(--lime)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .mode{color:var(--lime)}}
+.hidden-s{font:500 20px/1.5 Rubik,sans-serif;letter-spacing:.08em;opacity:.55;margin:10px 0}
+.ja{font-size:15px;margin:8px 0}
+.words{font:500 21px/1.6 Rubik,sans-serif;margin:8px 0}
+.words b{font-weight:500;border-radius:6px;padding:0 3px}
+.ok{background:#1fbf6b33}.ng{background:#ff5b4a33;text-decoration:underline wavy var(--bad)}
+.heard{font-size:14px;opacity:.8;margin:6px 0}
+.score{font:800 64px/1 Rubik,sans-serif}
+.score small{font-size:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+button{font:700 16px "Zen Kaku Gothic New",sans-serif;min-height:48px;padding:0 18px;border-radius:14px;border:2px solid currentColor;background:transparent;color:inherit;cursor:pointer}
+button.main{background:#1f5fe0;border-color:#1f5fe0;color:#fff;flex:1}
+button.mic{background:var(--bad);border-color:var(--bad);color:#fff;flex:1}
+button.mic.on{animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.6}}
+@media(prefers-reduced-motion:reduce){button.mic.on{animation:none}}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+.type{display:flex;gap:8px;margin-top:12px}
+.type input{flex:1;font-size:16px;min-height:44px;border-radius:12px;border:1px solid #8aa;padding:0 12px;background:var(--card);color:var(--cink)}
+.toggle{display:flex;gap:8px;align-items:center;font-size:14px;margin-top:10px}
+.toggle input{width:20px;height:20px}
+.banner{background:var(--lime);color:#0d1b3d;border-radius:14px;padding:10px 14px;font-weight:700;margin-top:10px}
+.steps{display:flex;gap:6px;margin:6px 0}
+.steps i{flex:1;height:6px;border-radius:4px;background:#8aa5}
+.steps i.d{background:var(--good)}.steps i.c{background:#1f5fe0}
+.hist{display:flex;gap:4px;align-items:flex-end;height:40px;margin-top:8px}
+.hist i{flex:1;background:#1f5fe0;border-radius:3px 3px 0 0;min-height:3px}
+.msg{font-size:14px;margin-top:8px}
+</style></head><body>
+<main>
+<section>
+<h1>リピ筋<small>英語のリピート問題だけを、ぐるぐる回して慣れるアプリ</small></h1>
+<p class="lead">聞く → まねして話す → すぐ点数、を 1 文 30 秒で回します。できたら同じ文をもう一度、80 点を超えたら次へ。レベルはアプリが勝手に上げ下げします。</p>
+<dl>
+<dt>困りごと</dt><dd>リピート問題が聞き取れない。聞き取れても意味がつかめず、後半を聞いているうちに前半を忘れる。</dd>
+<dt>練習の回し方</dt><dd><ol>
+<li>英文を聞く（文字は伏せたまま。音の長さは ▢ で見える）</li>
+<li>マイクを押してまねする。言い終わると自動で採点</li>
+<li>単語ごとに緑と赤で、言えた所・落ちた所が出る。日本語訳もここで出る</li>
+<li>80 点未満の文は、2 問あとにもう一度出てくる</li>
+<li>60 点未満なら「区切って練習」。前から少しずつ伸ばして、前半を先に体に入れる</li>
+</ol></dd>
+<dt>レベル</dt><dd>Lv1 は 3〜4 語・ゆっくり。Lv6 は 15 語以上・ふつうより少し速い。このレベルの直近 5 回が平均 80 点以上で、4 文以上を 80 点超えしたら上がる。直近 5 回が平均 35 点未満なら 1 つ下がる。</dd>
+<dt>既存アプリとの重なり</dt><dd><b>ずらせる。</b>「聞いて繰り返して採点する」アプリは既にある（Listen&amp;Repeat、Echo Frog、Speak など）。ずらす所は、前半を忘れる人向けの「区切って伸ばす」練習と、レベルの判断をアプリに全部任せる所、リピート問題（試験の形）だけに絞る所。</dd>
+</dl>
+<div class="next"><b>右で実際に練習できます</b>Chrome か Claude デスクトップアプリのメイン画面なら声で、それ以外は聞こえた通りに入力して採点できます。進み具合はこのブラウザにだけ残ります。</div>
+<p class="note">英文と訳はこの試作のために作った例文です（Lv1〜6、計 44 文）。採点は単語の並びの一致（言えた単語 ÷ 文の単語数）で、発音の細かさは見ていません。</p>
+</section>
+
+<section class="app" aria-label="練習画面">
+<div class="top">
+<div class="lv" id="lv">Lv1<span>3〜4 語</span></div>
+<button id="reset" style="min-height:40px;font-size:14px">最初から</button>
+</div>
+<div class="meter"><i id="meter"></i></div>
+<div class="cap" id="cap">レベルアップまで</div>
+<div class="hist" id="hist" aria-label="直近の点数"></div>
+
+<div class="stage" id="stage">
+<div class="mode" id="mode">1 文目</div>
+<div class="steps" id="steps"></div>
+<div class="hidden-s" id="hid"></div>
+<div class="ja" id="jaPre" hidden></div>
+<div id="result" hidden>
+<div class="score" id="score"></div>
+<div class="words" id="words"></div>
+<div class="heard" id="heard"></div>
+<div class="ja" id="ja"></div>
+</div>
+<div class="heard" id="live" aria-live="polite"></div>
+<div id="banner"></div>
+</div>
+
+<div class="row">
+<button class="main" id="listen">聞く</button>
+<button id="slow">ゆっくり</button>
+</div>
+<div class="row">
+<button class="mic" id="mic">マイクでまねする</button>
+</div>
+<div class="row" id="after" hidden>
+<button id="again">もう一回</button>
+<button id="chunk" hidden>区切って練習</button>
+<button class="main" id="next">次へ</button>
+</div>
+<form class="type" id="typeForm">
+<input id="typed" placeholder="声が使えないとき：聞こえた通りに入力" autocomplete="off" aria-label="聞こえた英文">
+<button>採点</button>
+</form>
+<label class="toggle"><input type="checkbox" id="preJa">先に日本語の意味を見てから聞く</label>
+<div class="msg" id="msg"></div>
+</section>
+</main>
+
+<script>
+{
+const BANK=[
+[1,"I like coffee.","コーヒーが好きです。"],
+[1,"It is cold today.","今日は寒いです。"],
+[1,"Where is the station?","駅はどこですか？"],
+[1,"I am very tired.","とても疲れています。"],
+[1,"Can you help me?","手伝ってもらえますか？"],
+[1,"She has two cats.","彼女は猫を 2 匹飼っています。"],
+[1,"This is my bag.","これは私のかばんです。"],
+[1,"We are late again.","また遅刻だ。"],
+[2,"I get up at six | every day.","毎日 6 時に起きます。"],
+[2,"Could you say that | again?","もう一度言ってもらえますか？"],
+[2,"My son likes | playing soccer.","息子はサッカーをするのが好きです。"],
+[2,"Let's have lunch | together tomorrow.","明日一緒にお昼を食べよう。"],
+[2,"The meeting starts | at ten.","会議は 10 時に始まります。"],
+[2,"I forgot my phone | at home.","スマホを家に忘れました。"],
+[2,"How long does it | take?","どのくらいかかりますか？"],
+[2,"He is reading | a book now.","彼は今、本を読んでいます。"],
+[3,"I usually take the train | to work.","ふだんは電車で通勤しています。"],
+[3,"Can you send me the file | by Friday?","金曜までにファイルを送ってもらえますか？"],
+[3,"We went to the park | last weekend.","先週末、公園に行きました。"],
+[3,"It started raining | when I left the office.","会社を出たときに雨が降り出しました。"],
+[3,"My daughter wants to be | a teacher.","娘は先生になりたがっています。"],
+[3,"I'm not sure | what time it starts.","何時に始まるのか、よく分かりません。"],
+[3,"Please call me | when you get there.","着いたら電話してください。"],
+[3,"There are too many people | in this store.","この店は人が多すぎます。"],
+[4,"I have been working here | for about five years.","ここで 5 年ほど働いています。"],
+[4,"If it rains tomorrow, | we will stay at home.","明日雨なら家にいます。"],
+[4,"Could you tell me | how to get to the hospital?","病院への行き方を教えてもらえますか？"],
+[4,"The new project will start | at the beginning of next month.","新しいプロジェクトは来月の初めに始まります。"],
+[4,"I didn't have time | to eat breakfast this morning.","今朝は朝ごはんを食べる時間がありませんでした。"],
+[4,"She asked me | to check the report | before the meeting.","会議の前に報告書を確認するよう、彼女に頼まれました。"],
+[4,"We need to decide | which plan is better | for the team.","チームにとってどの案がよいか決める必要があります。"],
+[4,"My kids always wake up | earlier than I do | on weekends.","週末、子どもたちはいつも私より早く起きます。"],
+[5,"I was going to call you, | but I got busy | with work.","電話するつもりだったけど、仕事で忙しくなってしまった。"],
+[5,"The store on the corner | has been closed | since last summer.","角の店は去年の夏から閉まっています。"],
+[5,"If you have any questions, | please feel free | to ask me anytime.","質問があれば、いつでも気軽に聞いてください。"],
+[5,"It took me two hours | to finish the report | that my boss asked for.","上司に頼まれた報告書を仕上げるのに 2 時間かかりました。"],
+[5,"We should leave a little earlier | because the roads are crowded | in the morning.","朝は道が混むので、少し早めに出たほうがいい。"],
+[5,"He told me that | the meeting had been moved | to Thursday afternoon.","会議は木曜の午後に移ったと彼が教えてくれた。"],
+[6,"I would really appreciate it | if you could send me the updated schedule | by the end of the day.","今日中に最新の予定表を送っていただけると、とても助かります。"],
+[6,"The number of people working from home | has increased a lot | over the past few years.","在宅で働く人の数は、ここ数年で大きく増えました。"],
+[6,"Before we make a final decision, | I think we should listen | to what the customers are saying.","最終決定の前に、お客さんの声を聞くべきだと思います。"],
+[6,"Although the weather was terrible, | many families came to the event | and enjoyed the food.","天気はひどかったが、多くの家族がイベントに来て食事を楽しんだ。"],
+[6,"She has been studying English | every morning before work, | and her speaking has improved a lot.","彼女は毎朝出勤前に英語を勉強していて、話す力がとても伸びた。"],
+[6,"When I was a child, | my father used to take me fishing | at the lake near our house.","子どもの頃、父はよく家の近くの湖に釣りに連れて行ってくれた。"]
+].map(([lv,en,ja],id)=>({id,lv,ja,chunks:en.split("|").map(s=>s.trim()),en:en.replace(/\s*\|\s*/g," ")}));
+const LVINFO={1:["3〜4 語",0.8],2:["5〜6 語",0.85],3:["7〜8 語",0.9],4:["9〜11 語",0.95],5:["12〜14 語",1],6:["15 語以上",1.05]};
+const NUM="zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(" ");
+const KEY="ripikin-v1";
+const $=i=>document.getElementById(i);
+
+function norm(s){
+  s=s.toLowerCase().replace(/[’`]/g,"'").replace(/(\d+):00/g,"$1");
+  s=s.replace(/\blet's\b/g,"let us").replace(/\bcan't\b/g,"can not").replace(/\bwon't\b/g,"will not").replace(/\bcannot\b/g,"can not")
+   .replace(/n't\b/g," not").replace(/'m\b/g," am").replace(/'re\b/g," are").replace(/'ll\b/g," will").replace(/'ve\b/g," have").replace(/'d\b/g," would")
+   .replace(/\b(it|that|what|he|she|there|where|how)'s\b/g,"$1 is").replace(/'s\b/g,"");
+  return s.replace(/[^a-z0-9' ]+/g," ").split(/\s+/).filter(Boolean).map(w=>/^\d+$/.test(w)&&+w<=20?NUM[+w]:w);
+}
+function grade(ref,said){
+  const r=norm(ref),h=norm(said),n=r.length,m=h.length;
+  const L=Array.from({length:n+1},()=>new Array(m+1).fill(0));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=r[i]===h[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  const hit=new Array(n).fill(false);let i=0,j=0;
+  while(i<n&&j<m){if(r[i]===h[j]){hit[i]=true;i++;j++}else if(L[i+1][j]>=L[i][j+1])i++;else j++}
+  const extra=Math.max(0,m-L[0][0]);
+  const score=n?Math.max(0,Math.round(100*(L[0][0]-extra*0.25)/n)):0;
+  return {score,hit,words:r};
+}
+
+let st=load();
+function fresh(){return {level:1,best:{},recent:[],retry:[],count:0,all:[]}}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.level)return Object.assign(fresh(),s)}catch(e){}return fresh()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+
+let cur=null,build=null,tts=null,dict=null,listening=false,said="",stopT=0,graded=false;
+
+function pick(){
+  const due=st.retry.findIndex(r=>r.due<=st.count&&BANK[r.id].lv===st.level);
+  if(due>=0){const id=st.retry[due].id;st.retry.splice(due,1);return {s:BANK[id],again:true}}
+  const pool=BANK.filter(b=>b.lv===st.level&&b.id!==cur?.s.id);
+  pool.sort((a,b)=>(st.best[a.id]??-1)-(st.best[b.id]??-1)||Math.random()-.5);
+  return {s:pool[0],again:false};
+}
+function target(){return build?build.parts.slice(0,build.step+1).join(" "):cur.s.en}
+function rate(slow){return slow?0.7:LVINFO[st.level][1]}
+
+function drawTop(){
+  $("lv").innerHTML=`Lv${st.level}<span>${LVINFO[st.level][0]}</span>`;
+  const r=st.recent.slice(-5),avg=r.length?Math.round(r.reduce((a,b)=>a+b,0)/r.length):0;
+  const cleared=BANK.filter(b=>b.lv===st.level&&(st.best[b.id]||0)>=80).length;
+  const p=st.level===6?100:Math.min(100,Math.round((Math.min(r.length,5)/5*avg/80*50)+Math.min(cleared,4)/4*50));
+  $("meter").style.width=p+"%";
+  $("cap").textContent=st.level===6?`最高レベル。直近 5 回の平均 ${avg} 点`:`レベルアップまで：直近 5 回の平均 ${avg}/80 点・80 点超えの文 ${Math.min(cleared,4)}/4`;
+  const h=st.all.slice(-24);
+  $("hist").innerHTML=h.map(v=>`<i style="height:${Math.max(4,v)}%;background:${v>=80?'var(--good)':v<60?'var(--bad)':'#1f5fe0'}" title="${v}"></i>`).join("");
+}
+function drawStage(){
+  const t=target(),wc=norm(t).length;
+  $("mode").textContent=build?`区切って練習 ${build.step+1}/${build.parts.length}`:(cur.again?"さっきの文をもう一度":`${st.count+1} 文目`);
+  $("steps").innerHTML=build?build.parts.map((_,i)=>`<i class="${i<build.step?'d':i===build.step?'c':''}"></i>`).join(""):"";
+  $("hid").textContent=Array(wc).fill("▢").join(" ")+`  （${wc} 語）`;
+  $("jaPre").hidden=!$("preJa").checked;$("jaPre").textContent=cur.s.ja;
+  $("result").hidden=true;$("after").hidden=true;$("live").textContent="";
+  graded=false;said="";$("typed").value="";
+}
+function start(again){
+  if(!again){cur=pick();build=null}
+  drawTop();drawStage();
+}
+
+async function speak(slow){
+  const text=target();
+  $("msg").textContent="";
+  if(tts){try{await tts.speak(text,{rate:rate(slow),language:"en"});return}catch(e){if(e&&e.code==="busy"){$("msg").textContent="マイクを止めてから聞いてください";return}}}
+  if("speechSynthesis" in window){
+    speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang="en-US";u.rate=slow?0.7:LVINFO[st.level][1];speechSynthesis.speak(u);
+  }else $("msg").textContent="この画面では音が出せません";
+}
+
+function finish(text){
+  if(graded)return;graded=true;
+  const t=target(),g=grade(t,text);
+  $("score").innerHTML=`${g.score}<small> 点</small>`;
+  $("words").innerHTML=g.words.map((w,i)=>`<b class="${g.hit[i]?'ok':'ng'}">${w}</b>`).join(" ");
+  $("heard").textContent="あなた： "+(text.trim()||"（聞き取れませんでした）");
+  $("ja").textContent="意味： "+cur.s.ja;
+  $("result").hidden=false;$("after").hidden=false;$("live").textContent="";
+  $("chunk").hidden=!!build||cur.s.chunks.length<2||g.score>=60;
+  $("next").textContent=build&&build.step<build.parts.length-1?"次の区切りへ":"次へ";
+  let b="";
+  if(build){
+    if(build.step<build.parts.length-1&&g.score<70)b="もう一回で、この長さを固めよう";
+  }else{
+    st.count++;st.all.push(g.score);st.recent.push(g.score);if(st.recent.length>10)st.recent.shift();
+    st.best[cur.s.id]=Math.max(st.best[cur.s.id]||0,g.score);
+    if(g.score<80&&!st.retry.some(r=>r.id===cur.s.id))st.retry.push({id:cur.s.id,due:st.count+2});
+    if(g.score>=80)st.retry=st.retry.filter(r=>r.id!==cur.s.id);
+    const r=st.recent.slice(-5),avg=r.reduce((a,v)=>a+v,0)/r.length;
+    const cleared=BANK.filter(x=>x.lv===st.level&&(st.best[x.id]||0)>=80).length;
+    if(st.level<6&&r.length>=5&&avg>=80&&cleared>=4){st.level++;st.recent=[];b=`レベルアップ！ Lv${st.level}（${LVINFO[st.level][0]}）へ。次の文から少し長く・速くなります`}
+    else if(st.level>1&&r.length>=5&&avg<35){st.level--;st.recent=[];b=`Lv${st.level} に戻して、短い文で慣らします`}
+    else if(g.score>=80)b="合格ライン！";
+    else if(g.score<60&&cur.s.chunks.length>1)b="前半から区切って伸ばすと入りやすいです";
+    else b="2 問あとにもう一度出ます";
+    save();
+  }
+  $("banner").innerHTML=b?`<div class="banner"></div>`:"";
+  if(b)$("banner").firstChild.textContent=b;
+  drawTop();
+}
+
+$("listen").addEventListener("click",()=>speak(false));
+$("slow").addEventListener("click",()=>speak(true));
+$("again").addEventListener("click",()=>{$("banner").innerHTML="";drawStage()});
+$("next").addEventListener("click",()=>{
+  $("banner").innerHTML="";
+  if(build&&build.step<build.parts.length-1){build.step++;drawStage();return}
+  start(false);
+});
+$("chunk").addEventListener("click",()=>{build={parts:cur.s.chunks,step:0};$("banner").innerHTML="";drawStage()});
+$("preJa").addEventListener("change",()=>{$("jaPre").hidden=!$("preJa").checked});
+$("typeForm").addEventListener("submit",e=>{e.preventDefault();if(!graded)finish($("typed").value)});
+$("reset").addEventListener("click",()=>{if($("reset").dataset.sure){st=fresh();save();delete $("reset").dataset.sure;$("reset").textContent="最初から";start(false)}else{$("reset").dataset.sure=1;$("reset").textContent="本当に消す？";setTimeout(()=>{delete $("reset").dataset.sure;$("reset").textContent="最初から"},3000)}});
+
+function micUI(){$("mic").classList.toggle("on",listening);$("mic").textContent=listening?"話し終わったら押す":"マイクでまねする"}
+$("mic").addEventListener("click",()=>{
+  if(!dict){$("msg").textContent="この画面では声が使えません。下の欄に聞こえた通りに入力してください";return}
+  if(listening){dict.stop().catch(()=>{});return}
+  if(graded)drawStage();
+  said="";$("banner").innerHTML="";
+  dict.start().catch(e=>{listening=false;micUI();$("msg").textContent=(e?.code||e)==="not_granted"?"マイクが許可されていません。入力で採点できます":"マイクを開始できませんでした。もう一度押してください"});
+});
+
+start(false);
+
+(async()=>{
+  const c=window.claude;if(!c||!c.use)return;
+  c.use("tts").then(t=>{tts=t}).catch(()=>{});
+  const d=await c.use("dictation").catch(()=>null);
+  if(!d)return;dict=d;
+  d.onPartial(({text})=>{$("live").textContent="聞き取り中： "+said+" "+text;clearTimeout(stopT)});
+  d.onFinal(({text})=>{said=(said+" "+text).trim();$("live").textContent="聞き取り中： "+said;clearTimeout(stopT);stopT=setTimeout(()=>{if(listening)d.stop().catch(()=>{})},1300)});
+  d.onState(({state})=>{const was=listening;listening=state==="listening";micUI();if(was&&!listening){clearTimeout(stopT);finish(said)}});
+})();
+}
+</script>
+</body></html>
