@@ -1,10 +1,15 @@
 import SwiftUI
 
 struct ContentView: View {
+    @State private var progress = ProgressStore().load()
+
     var body: some View {
-        Text("リピ筋")
-            .font(.largeTitle)
-            .padding()
+        VStack {
+            Text("リピ筋")
+                .font(.largeTitle)
+                .padding()
+            LevelStatusView(progress: progress)
+        }
     }
 }
 
