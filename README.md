@@ -26,3 +26,16 @@ cd app && xcodegen generate
 ```bash
 xcodebuild test -project app/RipiKin.xcodeproj -scheme RipiKin -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```
+
+### TestFlight へ上げる
+`CURRENT_PROJECT_VERSION` を `app/project.yml` と pbxproj で上げてコミットしてから流します。上げたビルドは取り消せません。
+
+```bash
+SIM=<空いているシミュレータの UDID> scripts/testflight-upload.sh --dry-run   # テストと archive まで
+SIM=<空いているシミュレータの UDID> scripts/testflight-upload.sh             # アップロードまで
+```
+
+2027 年 4 月からは iOS 27 SDK（Xcode 27）以降で作ったビルドしか上げられません。古い Xcode が選ばれているときは `DEVELOPER_DIR` で新しいものを指定します。
+
+### ストア用のスクショの場面
+Debug ビルドを `--screenshot=ready|result|chunk|warmup` を付けて起動すると、台本どおりに答えた画面が出ます（`app/RipiKin/ScreenshotScene.swift`。Release には入りません）。

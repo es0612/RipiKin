@@ -99,10 +99,16 @@ struct PracticeViewModelTests {
         #expect(store.load().history == [58])
     }
 
-    @Test("「ゆっくり」は 0.7 倍で読む")
-    func slowPlayback() async {
-        await makeModel().play(slow: true)
-        #expect(speaker.spoken.map(\.rate) == [0.7])
+    @Test("「ゆっくり」は、どのレベルでも、ふつうの速さよりはっきり遅い", arguments: LevelInfo.all.map(\.level))
+    func slowPlayback(level: Int) async throws {
+        store.save(PracticeProgress(level: level))
+        let model = makeModel([PracticeSentence(id: "s", level: level, english: "I like coffee.", japanese: "")])
+        await model.play()
+        await model.play(slow: true)
+        let rates = speaker.spoken.map(\.rate)
+        try #require(rates.count == 2)
+        // OS の読み上げは値の割合ほど遅くならないので、差を大きく取る（slowRate の計測を参照）
+        #expect(rates[1] <= rates[0] * 0.2)
     }
 
     @Test("読み上げの途中でまねを始めると、読み上げを止めてから聞く")
@@ -290,6 +296,52 @@ struct PracticeViewModelTests {
         let short = makeModel([coffee])
         short.revealAnswer()
         #expect(!short.offersChunkPractice)
+    }
+
+    // MARK: 新しい文は最初の 1 回を自動で読む
+
+    @Test("新しい文と新しい区切りでは自動で読み、同じ文の「もう一回」では読まない")
+    func promptsOnlyForNewText() async {
+        let model = makeModel([
+            PracticeSentence(id: "c", level: 1, chunks: ["If it rains", "we will stay"], japanese: "雨なら家にいます。")
+        ])
+        var last = model.promptID
+        func isNewPrompt() -> Bool {
+            defer { last = model.promptID }
+            return model.promptID != last
+        }
+
+        model.revealAnswer()
+        #expect(!isNewPrompt())
+        model.tryAgain()
+        #expect(!isNewPrompt())
+        model.revealAnswer()
+        model.startChunkPractice()
+        #expect(isNewPrompt())
+        model.revealAnswer()
+        model.next()
+        #expect(isNewPrompt())
+        model.revealAnswer()
+        model.next()
+        #expect(isNewPrompt())
+        #expect(model.chunkStep == nil)
+        model.startWarmUp()
+        #expect(isNewPrompt())
+        model.revealAnswer()
+        model.finishWarmUp()
+        #expect(!isNewPrompt())
+        model.leaveWarmUpSummary()
+        #expect(isNewPrompt())
+    }
+
+    @Test("自動の読み上げは、まねする前だけ流れる")
+    func promptPlaysOnlyWhenReady() async {
+        let model = makeModel()
+        await model.playPrompt()
+        #expect(speaker.spoken.map(\.text) == ["I like coffee."])
+        model.revealAnswer()
+        await model.playPrompt()
+        #expect(speaker.spoken.count == 1)
     }
 
     @Test("レベルが上がった直後の結果画面でも、その文の速さで聞ける")

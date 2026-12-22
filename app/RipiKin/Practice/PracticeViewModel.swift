@@ -40,8 +40,10 @@ final class PracticeViewModel {
         }
     }
 
-    /// 「ゆっくり」の速さ（試作と同じ）
-    static let slowRate = 0.7
+    /// 「ゆっくり」の倍率。OS の読み上げは、値を下げてもその割合では遅くならない。
+    /// 同じ文の長さは 0.8（Lv1 のふつう）で 2.0 秒、0.7 で 2.2 秒、0.48 で 2.6 秒、0.1 で 3.3 秒
+    /// （2026-12-22、iOS 26.5 シミュレータの既定の声）。はっきり遅く聞こえる 0.1 にそろえる
+    static let slowRate = 0.1
     /// 全文がこの点数未満なら「区切って練習」を出す
     static let chunkOfferScore = 60
     /// 区切って練習で、この点数未満なら同じ長さをもう一回すすめる（次へ進むこともできる）
@@ -51,6 +53,8 @@ final class PracticeViewModel {
     private(set) var notice: Notice?
     private(set) var isSpeaking = false
     private(set) var picked: PickedSentence
+    /// 新しく聞く英文が出るたびに増える。画面はこれを見て、最初の 1 回を自動で読む
+    private(set) var promptID = 0
     /// 区切って練習の段（0 = 最初の区切りだけ）。ふつうの練習では nil
     private(set) var chunkStep: Int?
     private(set) var progress: PracticeProgress
@@ -113,13 +117,20 @@ final class PracticeViewModel {
 
     // MARK: 聞く
 
+    /// 新しい英文の最初の 1 回。もうまねし始めていたら読まない
+    func playPrompt() async {
+        guard phase == .ready else { return }
+        await play()
+    }
+
     func play(slow: Bool = false) async {
         guard canPlay else { return }
         speakingID += 1
         let id = speakingID
         isSpeaking = true
         // 読み上げの速さは、文のレベルに合わせる（レベルが変わった直後の結果画面でも同じ速さで聞ける）
-        await speaker.speak(target, rate: slow ? Self.slowRate : LevelInfo.info(for: sentence.level).speechRate)
+        let rate = LevelInfo.info(for: sentence.level).speechRate
+        await speaker.speak(target, rate: slow ? Self.slowRate : rate)
         guard id == speakingID else { return }
         isSpeaking = false
     }
@@ -186,7 +197,7 @@ final class PracticeViewModel {
         guard offersChunkPractice else { return }
         stopSpeaking()
         chunkStep = 0
-        backToReady(nil)
+        showPrompt()
     }
 
     /// 次の文へ。区切って練習の途中なら、次の区切りまで伸ばす
@@ -195,7 +206,7 @@ final class PracticeViewModel {
         stopSpeaking()
         if hasNextChunk, let step = chunkStep {
             chunkStep = step + 1
-            backToReady(nil)
+            showPrompt()
             return
         }
         chunkStep = nil
@@ -204,7 +215,7 @@ final class PracticeViewModel {
             return
         }
         pickNextSentence()
-        backToReady(nil)
+        showPrompt()
     }
 
     // MARK: レッスン前のウォームアップ (#11)
@@ -226,7 +237,7 @@ final class PracticeViewModel {
         chunkStep = nil
         warmUp = WarmUpSession(startedAt: now())
         if !keepsSentence { pickNextSentence() }
-        backToReady(nil)
+        showPrompt()
     }
 
     /// 終わりの画面を出す。1 問も答えていなければ、ふつうの練習に戻る。聞き取り中は受け付けない
@@ -250,7 +261,7 @@ final class PracticeViewModel {
         guard case .warmUpFinished = phase else { return }
         stopSpeaking()
         pickNextSentence()
-        backToReady(nil)
+        showPrompt()
     }
 
     private func pickNextSentence() {
@@ -276,6 +287,12 @@ final class PracticeViewModel {
         speakingID += 1
         isSpeaking = false
         speaker.stop()
+    }
+
+    /// 新しく聞く英文を出す
+    private func showPrompt() {
+        backToReady(nil)
+        promptID += 1
     }
 
     private func backToReady(_ notice: Notice?) {
