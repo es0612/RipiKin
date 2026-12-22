@@ -42,11 +42,22 @@ final class SystemSpeechListener: SpeechListening {
             AppLog.speech.info("聞き取りの許可なし: speech=\(speechStatus.rawValue)")
             return .denied
         }
-        guard let recognizer = SFSpeechRecognizer(locale: Self.locale), recognizer.isAvailable else {
+        guard let recognizer = await Self.availableRecognizer() else {
             AppLog.speech.info("英語の音声認識が使えない")
             return .unavailable
         }
         return .ready
+    }
+
+    /// 作った直後の認識器は、使える端末でも `isAvailable` が false のことがある
+    /// （iOS 26.5 シミュレータで、起動後の最初の 1 回が 3 回中 3 回）。使えるようになるまで少し待つ
+    private static func availableRecognizer() async -> SFSpeechRecognizer? {
+        guard let recognizer = SFSpeechRecognizer(locale: locale) else { return nil }
+        for _ in 0..<20 {
+            if recognizer.isAvailable { return recognizer }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return recognizer.isAvailable ? recognizer : nil
     }
 
     func stop() {
@@ -54,7 +65,7 @@ final class SystemSpeechListener: SpeechListening {
     }
 
     func listen() async throws -> String {
-        guard let recognizer = SFSpeechRecognizer(locale: Self.locale), recognizer.isAvailable else {
+        guard let recognizer = await Self.availableRecognizer() else {
             throw ListeningError.recognizerUnavailable
         }
         try PracticeAudioSession.activate()

@@ -33,7 +33,7 @@ final class PracticeViewModel {
             case .nothingHeard: "聞き取れませんでした。もう一度まねするか、答えを見てください"
             case .permissionDenied: "マイクと音声認識を許可すると、まねした声を採点できます"
             case .listeningUnavailable: "英語の音声認識が今は使えません。少し待ってからもう一度押してください"
-            case .listeningFailed: "聞き取りを始められませんでした。もう一度押してください"
+            case .listeningFailed: "うまく聞き取れませんでした。もう一度マイクを押してください"
             }
         }
     }

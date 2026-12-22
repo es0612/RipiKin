@@ -24,6 +24,10 @@ struct PracticeView: View {
             .padding(.bottom)
         }
         .background(Color(.systemGroupedBackground))
+        // スクロールした文字が時計の行に重ならないようにする
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Color.clear.frame(height: 0).background(.bar)
+        }
         .safeAreaInset(edge: .bottom) {
             controls
                 .controlSize(.large)
@@ -173,6 +177,8 @@ struct PracticeView: View {
             }
         }
         .font(.headline)
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
     }
 }
 
@@ -202,7 +208,7 @@ struct AttemptResultView: View {
         var text = AttributedString()
         for (index, word) in grade.words.enumerated() {
             if index > 0 { text += AttributedString(" ") }
-            var part = AttributedString("\u{00A0}\(word)\u{00A0}")
+            var part = AttributedString(word)
             part.backgroundColor = (grade.hit[index] ? Color.green : Color.red).opacity(0.25)
             if !grade.hit[index] { part.underlineStyle = .single }
             text += part
