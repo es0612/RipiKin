@@ -1,15 +1,10 @@
 import SwiftUI
 
 struct ContentView: View {
-    @State private var progress = ProgressStore().load()
+    @State private var model = PracticeViewModel(speaker: SystemSpeaker(), listener: SystemSpeechListener())
 
     var body: some View {
-        VStack {
-            Text("リピ筋")
-                .font(.largeTitle)
-                .padding()
-            LevelStatusView(progress: progress)
-        }
+        PracticeView(model: model)
     }
 }
 

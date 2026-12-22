@@ -1,12 +1,26 @@
 import Foundation
 
-/// 出題に使う文（例文の中身は #5 で増やす）
+/// 出題に使う文
 struct PracticeSentence: Equatable, Sendable {
     let id: String
     /// 1〜6（docs/concept.md の「レベル」）
     let level: Int
-    let english: String
+    /// 前からの区切り。つなぐと全文になる（区切りの無い文は 1 つ）
+    let chunks: [String]
     let japanese: String
+
+    var english: String { chunks.joined(separator: " ") }
+
+    init(id: String, level: Int, chunks: [String], japanese: String) {
+        self.id = id
+        self.level = level
+        self.chunks = chunks
+        self.japanese = japanese
+    }
+
+    init(id: String, level: Int, english: String, japanese: String) {
+        self.init(id: id, level: level, chunks: [english], japanese: japanese)
+    }
 }
 
 /// レベルごとの語数と読み上げの速さ（docs/concept.md の表）
