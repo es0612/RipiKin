@@ -89,12 +89,12 @@ struct PracticeViewModelTests {
         await model.startListening()
 
         #expect(phases == [.preparing, .listening])
-        let result = try #require(result(of: model))
-        #expect(result.grade.hit == [true, true, false])
+        let attempt = try #require(result(of: model))
+        #expect(attempt.grade.hit == [true, true, false])
         // (一致 2 − 余計 1 × 0.25) ÷ 3
-        #expect(result.grade.score == 58)
-        #expect(result.heard == "I like tea")
-        #expect(result.outcome == .willRetry)
+        #expect(attempt.grade.score == 58)
+        #expect(attempt.heard == "I like tea")
+        #expect(attempt.outcome == .willRetry)
         #expect(store.load() == model.progress)
         #expect(store.load().history == [58])
     }
