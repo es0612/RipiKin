@@ -45,12 +45,30 @@ struct PracticeView: View {
 
     @ViewBuilder private var stage: some View {
         if case .result(let result) = model.phase {
-            AttemptResultView(result: result, japanese: model.sentence.japanese)
+            VStack(alignment: .leading, spacing: 12) {
+                if let step = model.chunkStep { chunkHeader(step: step) }
+                AttemptResultView(result: result, japanese: model.sentence.japanese)
+                if model.offersChunkPractice {
+                    Button("区切って練習") { model.startChunkPractice() }
+                        .buttonStyle(.bordered)
+                    Text("前半から少しずつ伸ばすと入りやすいです")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                if model.suggestsRepeatingChunk {
+                    Text("もう一回で、この長さを固めよう")
+                        .font(.callout.bold())
+                }
+            }
         } else {
             VStack(alignment: .leading, spacing: 12) {
-                Text(model.picked.isRetry ? "さっきの文をもう一度" : "\(model.progress.answeredCount + 1) 文目")
-                    .font(.subheadline.bold())
-                    .foregroundStyle(.tint)
+                if let step = model.chunkStep {
+                    chunkHeader(step: step)
+                } else {
+                    Text(model.picked.isRetry ? "さっきの文をもう一度" : "\(model.progress.answeredCount + 1) 文目")
+                        .font(.subheadline.bold())
+                        .foregroundStyle(.tint)
+                }
                 Text(Array(repeating: "▢", count: model.wordCount).joined(separator: " "))
                     .font(.title2)
                     .foregroundStyle(.secondary)
@@ -60,6 +78,18 @@ struct PracticeView: View {
                     .foregroundStyle(.secondary)
                 status
             }
+        }
+    }
+
+    /// 区切って練習の段（いまどこまで伸ばしたか）
+    private func chunkHeader(step: Int) -> some View {
+        let count = model.sentence.chunks.count
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("区切って練習 \(step + 1)/\(count)")
+                .font(.subheadline.bold())
+                .foregroundStyle(.tint)
+            ProgressView(value: Double(step + 1), total: Double(count))
+                .accessibilityHidden(true)
         }
     }
 
@@ -136,7 +166,7 @@ struct PracticeView: View {
                     Button {
                         model.next()
                     } label: {
-                        Text("次へ").frame(maxWidth: .infinity)
+                        Text(model.hasNextChunk ? "次の区切りへ" : "次へ").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
                 }

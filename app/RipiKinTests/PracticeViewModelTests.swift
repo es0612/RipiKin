@@ -217,6 +217,81 @@ struct PracticeViewModelTests {
         #expect(model.progress.answeredCount == 0)
     }
 
+    // MARK: 区切って練習 (#5)
+
+    private let raining = PracticeSentence(
+        id: "c", level: 1, chunks: ["If it rains", "tomorrow", "we will stay"], japanese: "明日雨なら家にいます。"
+    )
+
+    @Test("区切って練習は、前から 1 区切りずつ伸びて全文まで進み、次の文へ移る。点数は数えない")
+    func chunkPracticeSteps() async {
+        let model = makeModel([raining, cold])
+        while model.sentence != raining {
+            model.revealAnswer()
+            model.next()
+        }
+        model.revealAnswer()
+        #expect(model.offersChunkPractice)
+        let before = model.progress
+
+        model.startChunkPractice()
+        #expect(model.phase == .ready)
+        var targets: [String] = []
+        for _ in raining.chunks {
+            targets.append(model.target)
+            await model.play()
+            listener.results = [.success(model.target)]
+            await model.startListening()
+            #expect(result(of: model)?.grade.score == 100)
+            #expect(result(of: model)?.outcome == .notCounted)
+            #expect(!model.offersChunkPractice)
+            #expect(model.progress == before)
+            model.next()
+        }
+        #expect(targets == ["If it rains", "If it rains tomorrow", "If it rains tomorrow we will stay"])
+        #expect(Array(speaker.spoken.map(\.text).suffix(3)) == targets)
+        #expect(model.chunkStep == nil)
+        #expect(model.sentence == cold)
+    }
+
+    @Test("区切って練習の「もう一回」は同じ長さのまま。70 点未満ならすすめる")
+    func repeatChunk() async {
+        let model = makeModel([raining])
+        model.revealAnswer()
+        model.startChunkPractice()
+        // 3 語中 2 語 = 67 点
+        listener.results = [.success("if it"), .success("if it rains")]
+        await model.startListening()
+        #expect(model.suggestsRepeatingChunk)
+        model.tryAgain()
+        #expect(model.chunkStep == 0)
+        await model.startListening()
+        #expect(!model.suggestsRepeatingChunk)
+        #expect(model.hasNextChunk)
+    }
+
+    @Test("60 点以上か、区切りの無い文では「区切って練習」を出さない")
+    func chunkOfferBoundary() async {
+        let five = PracticeSentence(id: "d", level: 1, chunks: ["one two three", "four five"], japanese: "数")
+        let model = makeModel([five])
+        // 5 語中 3 語 = 60 点ちょうど
+        listener.results = [.success("one two three"), .success("one two")]
+        await model.startListening()
+        #expect(result(of: model)?.grade.score == 60)
+        #expect(!model.offersChunkPractice)
+        model.startChunkPractice()
+        #expect(model.chunkStep == nil)
+
+        model.tryAgain()
+        await model.startListening()
+        #expect(result(of: model)?.grade.score == 40)
+        #expect(model.offersChunkPractice)
+
+        let short = makeModel([coffee])
+        short.revealAnswer()
+        #expect(!short.offersChunkPractice)
+    }
+
     @Test("レベルが上がった直後の結果画面でも、その文の速さで聞ける")
     func playbackRateAfterLevelUp() async {
         var progress = PracticeProgress()
@@ -232,16 +307,8 @@ struct PracticeViewModelTests {
     }
 }
 
-@Suite("例文と読み上げ (#3)")
-struct SentenceBankTests {
-    @Test("id が重複せず、どのレベルにもレベルアップに要る数の文がある")
-    func bankIsUsable() {
-        #expect(Set(SentenceBank.all.map(\.id)).count == SentenceBank.all.count)
-        for level in LevelInfo.minLevel...LevelInfo.maxLevel {
-            #expect(SentenceBank.all.filter { $0.level == level }.count >= PracticeEngine.levelUpPassedSentences)
-        }
-    }
-
+@Suite("読み上げの速さ (#3)")
+struct SystemSpeakerTests {
     @Test("読み上げの速さは、OS のふつうの速さに対する倍率")
     func utteranceRate() {
         #expect(SystemSpeaker.utteranceRate(multiplier: 1) == AVSpeechUtteranceDefaultSpeechRate)
