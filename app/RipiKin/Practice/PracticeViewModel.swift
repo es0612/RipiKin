@@ -40,9 +40,10 @@ final class PracticeViewModel {
         }
     }
 
-    /// 「ゆっくり」は、その文のふつうの速さのこの倍率で読む。
-    /// 決まった速さにすると、もともと遅いやさしいレベル（0.8 倍）で違いが出ない
-    static let slowFactor = 0.6
+    /// 「ゆっくり」の倍率。OS の読み上げは、値を下げてもその割合では遅くならない。
+    /// 同じ文の長さは 0.8（Lv1 のふつう）で 2.0 秒、0.7 で 2.2 秒、0.48 で 2.6 秒、0.1 で 3.3 秒
+    /// （2026-12-22、iOS 26.5 シミュレータの既定の声）。はっきり遅く聞こえる 0.1 にそろえる
+    static let slowRate = 0.1
     /// 全文がこの点数未満なら「区切って練習」を出す
     static let chunkOfferScore = 60
     /// 区切って練習で、この点数未満なら同じ長さをもう一回すすめる（次へ進むこともできる）
@@ -129,7 +130,7 @@ final class PracticeViewModel {
         isSpeaking = true
         // 読み上げの速さは、文のレベルに合わせる（レベルが変わった直後の結果画面でも同じ速さで聞ける）
         let rate = LevelInfo.info(for: sentence.level).speechRate
-        await speaker.speak(target, rate: slow ? rate * Self.slowFactor : rate)
+        await speaker.speak(target, rate: slow ? Self.slowRate : rate)
         guard id == speakingID else { return }
         isSpeaking = false
     }

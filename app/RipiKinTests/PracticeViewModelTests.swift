@@ -99,7 +99,7 @@ struct PracticeViewModelTests {
         #expect(store.load().history == [58])
     }
 
-    @Test("「ゆっくり」は、どのレベルでも、その文のふつうの速さの 0.6 倍で読む", arguments: LevelInfo.all.map(\.level))
+    @Test("「ゆっくり」は、どのレベルでも、ふつうの速さよりはっきり遅い", arguments: LevelInfo.all.map(\.level))
     func slowPlayback(level: Int) async throws {
         store.save(PracticeProgress(level: level))
         let model = makeModel([PracticeSentence(id: "s", level: level, english: "I like coffee.", japanese: "")])
@@ -107,7 +107,8 @@ struct PracticeViewModelTests {
         await model.play(slow: true)
         let rates = speaker.spoken.map(\.rate)
         try #require(rates.count == 2)
-        #expect(abs(rates[1] / rates[0] - 0.6) < 0.001)
+        // OS の読み上げは値の割合ほど遅くならないので、差を大きく取る（slowRate の計測を参照）
+        #expect(rates[1] <= rates[0] * 0.2)
     }
 
     @Test("読み上げの途中でまねを始めると、読み上げを止めてから聞く")
