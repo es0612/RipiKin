@@ -12,6 +12,8 @@ final class PracticeViewModel {
         case preparing
         case listening
         case result(AttemptResult)
+        /// レッスン前のウォームアップが終わった (#11)
+        case warmUpFinished(WarmUpSummary)
     }
 
     struct AttemptResult: Equatable {
@@ -52,11 +54,14 @@ final class PracticeViewModel {
     /// 区切って練習の段（0 = 最初の区切りだけ）。ふつうの練習では nil
     private(set) var chunkStep: Int?
     private(set) var progress: PracticeProgress
+    /// レッスン前のウォームアップ中なら、その記録 (#11)
+    private(set) var warmUp: WarmUpSession?
 
     @ObservationIgnored private let sentences: [PracticeSentence]
     @ObservationIgnored private let store: ProgressStore
     @ObservationIgnored private let speaker: any SpeechSpeaking
     @ObservationIgnored private let listener: any SpeechListening
+    @ObservationIgnored private let now: () -> Date
     /// 途中でやめた読み上げ・聞き取りが後から終わっても、今の画面を変えないための番号
     @ObservationIgnored private var speakingID = 0
     @ObservationIgnored private var listeningID = 0
@@ -66,7 +71,8 @@ final class PracticeViewModel {
         sentences: [PracticeSentence] = SentenceBank.all,
         store: ProgressStore = ProgressStore(),
         speaker: any SpeechSpeaking,
-        listener: any SpeechListening
+        listener: any SpeechListening,
+        now: @escaping () -> Date = Date.init
     ) {
         precondition(!sentences.isEmpty, "例文が 1 つも無い")
         var progress = store.load()
@@ -74,6 +80,7 @@ final class PracticeViewModel {
         self.store = store
         self.speaker = speaker
         self.listener = listener
+        self.now = now
         picked = PracticeEngine.pickNext(from: sentences, currentID: nil, progress: &progress)
             ?? PickedSentence(sentence: sentences[0], isRetry: false)
         self.progress = progress
@@ -192,11 +199,66 @@ final class PracticeViewModel {
             return
         }
         chunkStep = nil
+        if let warmUp, warmUp.isOver(at: now()) {
+            finishWarmUp()
+            return
+        }
+        pickNextSentence()
+        backToReady(nil)
+    }
+
+    // MARK: レッスン前のウォームアップ (#11)
+
+    var canStartWarmUp: Bool {
+        guard warmUp == nil else { return false }
+        switch phase {
+        case .ready, .result: return true
+        case .preparing, .listening, .warmUpFinished: return false
+        }
+    }
+
+    /// いまのレベルの短めの文を 5 分だけ回す
+    func startWarmUp() {
+        guard canStartWarmUp else { return }
+        stopSpeaking()
+        // まだ答えていない文は、そのまま 1 問目にする（再出題の文を列から落とさない）
+        let keepsSentence = phase == .ready && chunkStep == nil
+        chunkStep = nil
+        warmUp = WarmUpSession(startedAt: now())
+        if !keepsSentence { pickNextSentence() }
+        backToReady(nil)
+    }
+
+    /// 終わりの画面を出す。1 問も答えていなければ、ふつうの練習に戻る。聞き取り中は受け付けない
+    func finishWarmUp() {
+        guard let warmUp, canPlay else { return }
+        stopSpeaking()
+        self.warmUp = nil
+        chunkStep = nil
+        guard let summary = warmUp.summary else {
+            backToReady(nil)
+            return
+        }
+        // 終わりの画面の「聞く」で、つまずいた文を聞けるようにする
+        if let stumbled = summary.stumbled { picked = PickedSentence(sentence: stumbled, isRetry: false) }
+        notice = nil
+        phase = .warmUpFinished(summary)
+    }
+
+    /// 終わりの画面から、ふつうの練習に戻る
+    func leaveWarmUpSummary() {
+        guard case .warmUpFinished = phase else { return }
+        stopSpeaking()
+        pickNextSentence()
+        backToReady(nil)
+    }
+
+    private func pickNextSentence() {
+        let pool = warmUp == nil ? sentences : WarmUpSession.shortSentences(from: sentences)
         // 選んだだけでは保存しない。答える前にアプリを閉じても、再出題の文が列に残る
-        if let next = PracticeEngine.pickNext(from: sentences, currentID: sentence.id, progress: &progress) {
+        if let next = PracticeEngine.pickNext(from: pool, currentID: sentence.id, progress: &progress) {
             picked = next
         }
-        backToReady(nil)
     }
 
     /// 画面を離れたら、読み上げとマイクを止める（聞き取り中の回は採点しない）
@@ -226,6 +288,7 @@ final class PracticeViewModel {
         let grade = Grader.grade(reference: target, said: heard)
         let outcome = PracticeEngine.record(score: grade.score, for: sentence, isChunkPractice: chunkStep != nil, in: &progress)
         store.save(progress)
+        if chunkStep == nil { warmUp?.record(score: grade.score, for: sentence) }
         AppLog.practice.debug("採点: \(self.sentence.id, privacy: .public) \(grade.score) 点")
         notice = nil
         phase = .result(AttemptResult(grade: grade, heard: heard, outcome: outcome))
