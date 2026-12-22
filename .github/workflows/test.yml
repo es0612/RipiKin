@@ -60,8 +60,17 @@ jobs:
             -project RipiKin.xcodeproj \
             -scheme RipiKin \
             -destination "platform=iOS Simulator,id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             -resultBundlePath "$RUNNER_TEMP/Tests.xcresult" \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tail -n 120
+
+      # テストもビルドも警告なしで通るのに、アイコンとプライバシーの申告がアプリに入っていないことがあった（#14）
+      - name: Check bundled resources
+        run: |
+          APP="$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator/RipiKin.app"
+          test -f "$APP/PrivacyInfo.xcprivacy"
+          test -f "$APP/Assets.car"
+          plutil -extract CFBundleIcons json -o - "$APP/Info.plist"
 
       # 合格の表示だけで判断しないよう、件数を出す（0 件なら落とす）
       - name: Summarize results
