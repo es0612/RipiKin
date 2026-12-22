@@ -65,9 +65,9 @@
 
 ## 7. URL
 
-| 項目 | 下書き | 状態 |
+| 項目 | URL | 状態 |
 | --- | --- | --- |
-| サポート | `docs/store/site/index.html` | 公開先が未定 |
-| プライバシーポリシー | `docs/store/site/privacy-policy.html` | 同上。制定日は公開する日を入れる |
+| サポート | https://es0612.github.io/ripikin/ | 2026-12-22 に公開 |
+| プライバシーポリシー | https://es0612.github.io/ripikin/privacy-policy.html | 同上 |
 
-このリポは非公開なので、公開先は ASC に登録する前に決める。
+元のファイルは `docs/store/site/`。直すときはここを直し、公開リポ es0612.github.io の `ripikin/` に同じものを置く。
