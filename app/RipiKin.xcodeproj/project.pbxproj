@@ -178,6 +178,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "リピ筋";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "まねして話した英語を採点するためにマイクを使います";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "話した英語を文字にして採点するために音声認識を使います";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -344,6 +345,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "リピ筋";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "まねして話した英語を採点するためにマイクを使います";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "話した英語を文字にして採点するために音声認識を使います";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
