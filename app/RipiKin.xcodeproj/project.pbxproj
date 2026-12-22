@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		B076E1D84D5D044D9EFFF1B3 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 411433106025485A570FFF44 /* PrivacyInfo.xcprivacy */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		1490F7C08BAB5CF5BAF2768A /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -17,6 +21,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		411433106025485A570FFF44 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		7A2F631FA5657FC260207DB2 /* RipiKin.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = RipiKin.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A2074F758C3E485DC53F290C /* RipiKinTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = RipiKinTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -43,6 +48,14 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXGroup section */
+		B41E9F1F53147B8E2086C6DA /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				411433106025485A570FFF44 /* PrivacyInfo.xcprivacy */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
 		B6F0D5007C023EEEF66E98E2 /* Products */ = {
 			isa = PBXGroup;
 			children = (
@@ -57,6 +70,7 @@
 			children = (
 				7ADD801014BF9AB198DCBEFF /* RipiKin */,
 				85F92E8526CC13D53410E0C0 /* RipiKinTests */,
+				B41E9F1F53147B8E2086C6DA /* Resources */,
 				B6F0D5007C023EEEF66E98E2 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -69,6 +83,7 @@
 			buildConfigurationList = 329CD6C1BECE56162C25EF11 /* Build configuration list for PBXNativeTarget "RipiKin" */;
 			buildPhases = (
 				66AE54F4AB33ECADF0187C36 /* Sources */,
+				B51F375991D83AA932C2BE9C /* Resources */,
 			);
 			buildRules = (
 			);
@@ -142,6 +157,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B51F375991D83AA932C2BE9C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B076E1D84D5D044D9EFFF1B3 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		383053F01C88F8A7937801A1 /* Sources */ = {
