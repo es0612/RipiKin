@@ -15,6 +15,8 @@ struct PracticeView: View {
             VStack(spacing: 12) {
                 LevelStatusView(progress: model.progress, outcome: outcome)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                warmUpBar
+                    .padding(.horizontal)
                 stage
                     .padding(20)
                     .frame(maxWidth: .infinity, minHeight: 220, alignment: .topLeading)
@@ -41,20 +43,49 @@ struct PracticeView: View {
         }
     }
 
+    /// ウォームアップの終わりにつまずいた文が無ければ、聞く文も無い
+    private var hasSentenceToPlay: Bool {
+        if case .warmUpFinished(let summary) = model.phase { summary.stumbled != nil } else { true }
+    }
+
     private var outcome: AttemptOutcome? {
         if case .result(let result) = model.phase { result.outcome } else { nil }
+    }
+
+    // MARK: レッスン前のウォームアップ
+
+    @ViewBuilder private var warmUpBar: some View {
+        if let warmUp = model.warmUp {
+            HStack {
+                Label("レッスン前", systemImage: "timer")
+                Text(timerInterval: warmUp.startedAt...warmUp.endsAt, countsDown: true)
+                    .monospacedDigit()
+                Spacer()
+                Button("終わる") { model.finishWarmUp() }
+                    .buttonStyle(.bordered)
+                    .disabled(!model.canPlay)
+            }
+            .font(.subheadline.bold())
+        } else if model.canStartWarmUp {
+            Button {
+                model.startWarmUp()
+            } label: {
+                Label("レッスン前 5 分", systemImage: "timer").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+        }
     }
 
     // MARK: 文の枠
 
     @ViewBuilder private var stage: some View {
-        if case .result(let result) = model.phase {
+        if case .warmUpFinished(let summary) = model.phase {
+            WarmUpSummaryView(summary: summary)
+        } else if case .result(let result) = model.phase {
             VStack(alignment: .leading, spacing: 12) {
                 if let step = model.chunkStep { chunkHeader(step: step) }
                 AttemptResultView(result: result, japanese: model.sentence.japanese)
                 if model.offersChunkPractice {
-                    Button("区切って練習") { model.startChunkPractice() }
-                        .buttonStyle(.bordered)
                     Text("前半から少しずつ伸ばすと入りやすいです")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -127,6 +158,14 @@ struct PracticeView: View {
 
     private var controls: some View {
         VStack(spacing: 10) {
+            if model.offersChunkPractice {
+                Button {
+                    model.startChunkPractice()
+                } label: {
+                    Label("区切って練習", systemImage: "square.split.2x1").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+            }
             HStack(spacing: 10) {
                 Button {
                     Task { await model.play() }
@@ -140,7 +179,7 @@ struct PracticeView: View {
                 }
             }
             .buttonStyle(.bordered)
-            .disabled(!model.canPlay)
+            .disabled(!model.canPlay || !hasSentenceToPlay)
 
             switch model.phase {
             case .ready, .preparing:
@@ -174,11 +213,48 @@ struct PracticeView: View {
                     }
                     .buttonStyle(.borderedProminent)
                 }
+            case .warmUpFinished:
+                Button {
+                    model.leaveWarmUpSummary()
+                } label: {
+                    Text("練習に戻る").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
             }
         }
         .font(.headline)
         .lineLimit(1)
         .minimumScaleFactor(0.6)
+    }
+}
+
+/// ウォームアップの終わり。レッスンで使ってみる文を 1 つ出す (#11)
+struct WarmUpSummaryView: View {
+    let summary: WarmUpSummary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("ウォームアップ完了")
+                .font(.title2.bold())
+            Text("\(summary.answeredCount) 回答えて、平均 \(summary.average) 点")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            if let stumbled = summary.stumbled {
+                Text("今日つまずいた文")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(.tint)
+                Text(stumbled.english)
+                    .font(.title3)
+                Text(stumbled.japanese)
+                    .font(.body)
+                Text("レッスンで一度使ってみましょう")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("つまずいた文はありませんでした")
+                    .font(.body)
+            }
+        }
     }
 }
 
