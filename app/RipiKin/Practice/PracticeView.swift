@@ -42,10 +42,12 @@ struct PracticeView: View {
                 .padding()
                 .background(.bar)
         }
+        .task { await model.warmUpMic() }
         .task(id: model.promptID) { await model.playPrompt() }
         .onChange(of: scenePhase) { _, newPhase in
             // 許可のアラートでは .inactive になるので、.background のときだけ止める
             if newPhase == .background { model.suspend() }
+            if newPhase == .active { Task { await model.warmUpMic() } }
         }
     }
 

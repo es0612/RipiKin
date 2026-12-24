@@ -34,6 +34,15 @@ final class SystemSpeechListener: SpeechListening {
 
     private let active = OSAllocatedUnfairLock<Active?>(initialState: nil)
 
+    /// 起動して最初の認識器は、使えるようになるまで約 0.6 秒かかる（iOS 27.2 シミュレータで計測）。
+    /// 押してすぐ話し始めた声の頭が切れないよう、画面を開いたときに済ませておく
+    func warmUp() async {
+        guard SFSpeechRecognizer.authorizationStatus() == .authorized,
+              AVAudioApplication.shared.recordPermission == .granted
+        else { return }
+        _ = await Self.availableRecognizer()
+    }
+
     func prepare() async -> ListeningAvailability {
         let speechStatus = await withCheckedContinuation { continuation in
             SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }

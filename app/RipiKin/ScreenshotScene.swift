@@ -87,6 +87,7 @@ enum ScreenshotScene: String, CaseIterable {
 final class ScriptedListener: SpeechListening {
     var reply = ""
 
+    nonisolated func warmUp() async {}
     nonisolated func prepare() async -> ListeningAvailability { .ready }
     nonisolated func listen(
         until end: ListeningEnd,

@@ -13,6 +13,7 @@ private final class SilentSpeaker: SpeechSpeaking {
 private final class ScriptedListener: SpeechListening, @unchecked Sendable {
     var heard: [String] = []
     var onListen: (@MainActor () -> Void)?
+    func warmUp() async {}
     func prepare() async -> ListeningAvailability { .ready }
     func listen(
         until end: ListeningEnd,

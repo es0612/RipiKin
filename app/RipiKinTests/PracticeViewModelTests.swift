@@ -32,9 +32,12 @@ private final class FakeListener: SpeechListening, @unchecked Sendable {
     var onPrepare: (@MainActor () -> Void)?
     var onListen: (@MainActor () -> Void)?
     private(set) var listenCount = 0
+    private(set) var warmUpCount = 0
     private(set) var stops: [TimeInterval] = []
     private(set) var ends: [ListeningEnd] = []
     var stopCount: Int { stops.count }
+
+    func warmUp() async { warmUpCount += 1 }
 
     func prepare() async -> ListeningAvailability {
         await onPrepare?()
@@ -228,6 +231,18 @@ struct PracticeViewModelTests {
         #expect(listener.stopCount == 1)
         #expect(model.phase == .ready)
         #expect(model.progress.answeredCount == 0)
+    }
+
+    @Test("マイクを先に温めても、許可を求めず、画面も変えない")
+    func warmUpMic() async {
+        let model = makeModel()
+        var asked = false
+        listener.onPrepare = { asked = true }
+        await model.warmUpMic()
+        #expect(listener.warmUpCount == 1)
+        #expect(!asked)
+        #expect(listener.listenCount == 0)
+        #expect(model.phase == .ready)
     }
 
     // MARK: 押している間だけ録る

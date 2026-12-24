@@ -19,6 +19,8 @@ enum ListeningEnd: Equatable, Sendable {
 
 /// まねした声を聞いて文字にする。ViewModel はこのプロトコル越しに使い、テストでは偽物に差し替える。
 protocol SpeechListening: Sendable {
+    /// 押したときにすぐ聞き始められるよう、先に温めておく。許可がまだなら何もしない（許可は求めない）
+    func warmUp() async
     /// 許可を求め、聞き取りが使えるかを返す
     func prepare() async -> ListeningAvailability
     /// 聞き始め、言い終わりか `stop()` で認識した英文を返す。何も聞こえなければ空文字。

@@ -158,6 +158,11 @@ final class PracticeViewModel {
 
     // MARK: 話す
 
+    /// 画面を開いたとき・戻ってきたときに、最初の録音が遅れないようにしておく
+    func warmUpMic() async {
+        await listener.warmUp()
+    }
+
     /// 1 回押して始める。言い終わると自動で採点する
     func startListening() async {
         guard let id = beginRecording(.tap) else { return }
