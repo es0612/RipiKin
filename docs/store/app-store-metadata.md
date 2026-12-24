@@ -14,7 +14,7 @@
 | 価格 | 無料（広告・課金なし） | — |
 | 端末 | iPhone だけ | — |
 
-「リピ筋」が他の人に使われていないかは、ASC でアプリを登録するときに分かる（未確認）。
+名前は 2026-12-22 に ASC へ登録済み（Apple ID 6850678453）。
 
 ## 2. プロモーション用テキスト（170 字まで）
 
@@ -71,3 +71,20 @@
 | プライバシーポリシー | https://es0612.github.io/ripikin/privacy-policy.html | 同上 |
 
 元のファイルは `docs/store/site/`。直すときはここを直し、公開リポ es0612.github.io の `ripikin/` に同じものを置く。
+
+## 8. 審査のためのメモ（App Review に見せる文）
+
+ログインは不要です。起動すると英文の読み上げが始まります。「マイクでまねする」を押し、マイクと音声認識を許可して、聞いた英文をそのまま言うと、言い終わりを自動で判定して採点します。緑の単語が言えた単語、赤の単語が落ちた単語です。
+聞き取りは iOS の音声認識（Speech フレームワーク）を使い、録音は保存しません。
+
+No sign-in is required. An English sentence is read aloud on launch. Tap the blue microphone button, allow microphone and speech recognition access, and repeat the sentence. The app scores it automatically when you stop speaking (green = said, red = missed). Speech is transcribed with Apple's Speech framework, and no audio is stored.
+
+## 9. 配信の設定（案）
+
+| 項目 | 案 |
+| --- | --- |
+| 配信する国 | すべての国と地域（画面は日本語だけ） |
+| 公開のしかた | 審査に通った後、手動で公開 |
+| 第三者のコンテンツ | 含まない（例文は 120 文とも自作） |
+| ビルド | 1.0 (2)（2026-12-24 に shinya が iPhone で確認） |
+| スクリーンショット | `docs/store/screenshots/` の 4 枚（6.9 インチ、01 から 04 の順） |
