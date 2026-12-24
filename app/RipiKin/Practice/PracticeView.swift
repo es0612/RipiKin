@@ -7,6 +7,7 @@ struct PracticeView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControlEnabled
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// 指が離れたときだけでなく、着信などで操作が中断されたときも false に戻る
     @GestureState private var isHoldingMic = false
 
@@ -192,6 +193,9 @@ struct PracticeView: View {
                 }
             }
             .buttonStyle(.bordered)
+            .labelStyle(ControlLabelStyle(hidesIcon: dynamicTypeSize.isAccessibilitySize))
+            // 半分の幅に「ゆっくり」が収まり、2 つの高さがそろう大きさまでにする
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .disabled(!model.canPlay || !hasSentenceToPlay)
 
             switch model.phase {
@@ -263,7 +267,8 @@ struct PracticeView: View {
     }
 
     private var holdMicButton: some View {
-        Label(holdMicTitle, systemImage: model.phase == .listening ? "waveform" : "mic.fill")
+        Label(shortHoldMicTitle, systemImage: model.phase == .listening ? "waveform" : "mic.fill")
+            .padding(.horizontal, 12)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
             .foregroundStyle(.white)
@@ -284,6 +289,11 @@ struct PracticeView: View {
             .accessibilityAction { startTapRecording() }
     }
 
+    /// 特大の文字では、録音中の文が 1 行に入らない。いちばん大事な「離すと採点」だけを出す
+    private var shortHoldMicTitle: String {
+        dynamicTypeSize.isAccessibilitySize && model.phase == .listening ? "離すと採点" : holdMicTitle
+    }
+
     private var holdMicTitle: String {
         switch model.phase {
         case .preparing: "準備中"
@@ -291,6 +301,15 @@ struct PracticeView: View {
         case .scoring: "採点中"
         case .ready, .result, .warmUpFinished: "押したまま話す"
         }
+    }
+}
+
+/// 特大の文字では、絵を省いて文字の幅を空ける
+private struct ControlLabelStyle: LabelStyle {
+    let hidesIcon: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        if hidesIcon { configuration.title } else { Label(configuration) }
     }
 }
 
