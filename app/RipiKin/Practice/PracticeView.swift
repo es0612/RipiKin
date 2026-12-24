@@ -165,7 +165,7 @@ struct PracticeView: View {
             }
             .buttonStyle(.bordered)
         } else {
-            Text(prefersTapRecording ? "聞いて、そのまままねして言ってください" : "聞いて、ボタンを押したまままねして言ってください")
+            Text(prefersTapRecording ? "聞いて、そのまままねして言ってください" : "聞いたら、ボタンを押しながらまねしてください")
                 .font(.callout)
         }
     }
