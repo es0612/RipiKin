@@ -14,11 +14,15 @@ private final class ScriptedListener: SpeechListening, @unchecked Sendable {
     var heard: [String] = []
     var onListen: (@MainActor () -> Void)?
     func prepare() async -> ListeningAvailability { .ready }
-    func listen() async throws -> String {
+    func listen(
+        until end: ListeningEnd,
+        onStart: @escaping @MainActor @Sendable () -> Bool
+    ) async throws -> String {
+        guard await onStart() else { return "" }
         await onListen?()
         return heard.removeFirst()
     }
-    func stop() {}
+    func stop(trailing: TimeInterval) {}
 }
 
 private func sentence(_ id: String, level: Int = 1, _ english: String) -> PracticeSentence {
