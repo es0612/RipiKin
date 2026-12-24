@@ -32,20 +32,30 @@ private final class FakeListener: SpeechListening, @unchecked Sendable {
     var onPrepare: (@MainActor () -> Void)?
     var onListen: (@MainActor () -> Void)?
     private(set) var listenCount = 0
-    private(set) var stopCount = 0
+    private(set) var warmUpCount = 0
+    private(set) var stops: [TimeInterval] = []
+    private(set) var ends: [ListeningEnd] = []
+    var stopCount: Int { stops.count }
+
+    func warmUp() async { warmUpCount += 1 }
 
     func prepare() async -> ListeningAvailability {
         await onPrepare?()
         return availability
     }
 
-    func listen() async throws -> String {
+    func listen(
+        until end: ListeningEnd,
+        onStart: @escaping @MainActor @Sendable () -> Bool
+    ) async throws -> String {
         listenCount += 1
+        ends.append(end)
+        guard await onStart() else { return "" }
         await onListen?()
         return try results.removeFirst().get()
     }
 
-    func stop() { stopCount += 1 }
+    func stop(trailing: TimeInterval) { stops.append(trailing) }
 }
 
 @MainActor
@@ -138,7 +148,7 @@ struct PracticeViewModelTests {
             canPlay = model.canPlay
             model.finishListening()
             model.revealAnswer()
-            #expect(model.phase == .listening)
+            #expect(model.phase == .scoring)
         }
         await model.startListening()
         #expect(canPlay == false)
@@ -221,6 +231,97 @@ struct PracticeViewModelTests {
         #expect(listener.stopCount == 1)
         #expect(model.phase == .ready)
         #expect(model.progress.answeredCount == 0)
+    }
+
+    @Test("マイクを先に温めても、許可を求めず、画面も変えない")
+    func warmUpMic() async {
+        let model = makeModel()
+        var asked = false
+        listener.onPrepare = { asked = true }
+        await model.warmUpMic()
+        #expect(listener.warmUpCount == 1)
+        #expect(!asked)
+        #expect(listener.listenCount == 0)
+        #expect(model.phase == .ready)
+    }
+
+    // MARK: 押している間だけ録る
+
+    @MainActor
+    private final class Clock {
+        var now = Date(timeIntervalSinceReferenceDate: 0)
+    }
+
+    private func makeModel(clock: Clock) -> PracticeViewModel {
+        PracticeViewModel(sentences: [coffee], store: store, speaker: speaker, listener: listener, now: { clock.now })
+    }
+
+    @Test("押している間だけ録り、離すと少し余韻を録ってから採点する")
+    func holdToRecord() async throws {
+        let clock = Clock()
+        let model = makeModel(clock: clock)
+        listener.results = [.success("I like coffee")]
+        listener.onListen = {
+            #expect(model.phase == .listening)
+            clock.now += 2
+            model.endHolding()
+            #expect(model.phase == .scoring)
+            #expect(!model.canPlay)
+            // 二重に離しても、止めるのは 1 回だけ
+            model.endHolding()
+        }
+        let recording = try #require(model.startHolding())
+        #expect(model.phase == .preparing)
+        #expect(model.startHolding() == nil)
+        await recording.value
+
+        #expect(listener.ends == [.stopOnly])
+        #expect(listener.stops == [PracticeViewModel.releaseTail])
+        #expect(result(of: model)?.grade.score == 100)
+    }
+
+    @Test("短すぎる押しは採点せずに押し方を案内し、そのまま 1 回押すほうでも話せる")
+    func heldTooShort() async throws {
+        let clock = Clock()
+        let model = makeModel(clock: clock)
+        listener.results = [.success("I"), .success("I like coffee")]
+        listener.onListen = {
+            clock.now += 0.1
+            model.endHolding()
+        }
+        await model.startHolding()?.value
+        #expect(model.phase == .ready)
+        #expect(model.notice == .heldTooShort)
+        #expect(model.progress.answeredCount == 0)
+        #expect(listener.stops == [0])
+
+        listener.onListen = { model.endHolding() }
+        await model.startListening()
+        // 1 回押すほうは、指を離しても止まらない
+        #expect(listener.stops == [0])
+        #expect(listener.ends == [.stopOnly, .silence])
+        #expect(result(of: model)?.grade.score == 100)
+    }
+
+    @Test("押してすぐ、準備が始まる前に離しても、マイクを動かさない")
+    func releasedBeforePreparing() async throws {
+        let model = makeModel()
+        let recording = try #require(model.startHolding())
+        model.endHolding()
+        await recording.value
+        #expect(model.phase == .ready)
+        #expect(model.notice == .heldTooShort)
+        #expect(listener.listenCount == 0)
+    }
+
+    @Test("許可を断ったときは、押し方ではなく許可の知らせを出す")
+    func deniedWhileHolding() async {
+        let model = makeModel()
+        listener.availability = .denied
+        listener.onPrepare = { model.endHolding() }
+        await model.startHolding()?.value
+        #expect(model.notice == .permissionDenied)
+        #expect(listener.listenCount == 0)
     }
 
     // MARK: 区切って練習 (#5)

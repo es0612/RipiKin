@@ -11,9 +11,18 @@ final class PracticeViewModel {
         /// マイクの許可を確かめている
         case preparing
         case listening
+        /// 話し終えて、認識の結果を待っている
+        case scoring
         case result(AttemptResult)
         /// レッスン前のウォームアップが終わった (#11)
         case warmUpFinished(WarmUpSummary)
+    }
+
+    enum RecordingStyle: Equatable {
+        /// ボタンを押している間だけ録る
+        case hold
+        /// 1 回押すと始まり、言い終わりを自動で判定する（VoiceOver や長押しが難しい人のため）
+        case tap
     }
 
     struct AttemptResult: Equatable {
@@ -29,6 +38,8 @@ final class PracticeViewModel {
         case permissionDenied
         case listeningUnavailable
         case listeningFailed
+        /// 押している時間が短すぎた
+        case heldTooShort
 
         var message: String {
             switch self {
@@ -36,6 +47,7 @@ final class PracticeViewModel {
             case .permissionDenied: "マイクと音声認識を許可すると、まねした声を採点できます"
             case .listeningUnavailable: "英語の音声認識が今は使えません。少し待ってからもう一度押してください"
             case .listeningFailed: "うまく聞き取れませんでした。もう一度マイクを押してください"
+            case .heldTooShort: "ボタンを押したまま話して、言い終わったら離してください"
             }
         }
     }
@@ -44,6 +56,10 @@ final class PracticeViewModel {
     /// 同じ文の長さは 0.8（Lv1 のふつう）で 2.0 秒、0.7 で 2.2 秒、0.48 で 2.6 秒、0.1 で 3.3 秒
     /// （2026-12-22、iOS 26.5 シミュレータの既定の声）。はっきり遅く聞こえる 0.1 にそろえる
     static let slowRate = 0.1
+    /// 録音がこれより短ければ、話していないとみなして採点しない（秒）
+    static let minimumHold: TimeInterval = 0.4
+    /// 言い終わると同時に指を離しても語尾が切れないよう、離したあとも録る秒数
+    static let releaseTail: TimeInterval = 0.4
     /// 全文がこの点数未満なら「区切って練習」を出す
     static let chunkOfferScore = 60
     /// 区切って練習で、この点数未満なら同じ長さをもう一回すすめる（次へ進むこともできる）
@@ -51,6 +67,7 @@ final class PracticeViewModel {
 
     private(set) var phase: Phase = .ready
     private(set) var notice: Notice?
+    private(set) var recordingStyle: RecordingStyle = .hold
     private(set) var isSpeaking = false
     private(set) var picked: PickedSentence
     /// 新しく聞く英文が出るたびに増える。画面はこれを見て、最初の 1 回を自動で読む
@@ -69,6 +86,9 @@ final class PracticeViewModel {
     /// 途中でやめた読み上げ・聞き取りが後から終わっても、今の画面を変えないための番号
     @ObservationIgnored private var speakingID = 0
     @ObservationIgnored private var listeningID = 0
+    /// マイクが動き始める前に、指が離れた
+    @ObservationIgnored private var releasedEarly = false
+    @ObservationIgnored private var recordingStartedAt: Date?
 
     /// `sentences` は空にしない（例文はアプリに入っている）
     init(
@@ -113,7 +133,8 @@ final class PracticeViewModel {
         return sentence.chunks.count > 1 && result.grade.score < Self.chunkOfferScore
     }
     /// マイクを使っている間は、読み上げの音を拾わないように聞けない
-    var canPlay: Bool { phase != .preparing && phase != .listening }
+    var canPlay: Bool { !isUsingMic }
+    private var isUsingMic: Bool { phase == .preparing || phase == .listening || phase == .scoring }
 
     // MARK: 聞く
 
@@ -137,14 +158,73 @@ final class PracticeViewModel {
 
     // MARK: 話す
 
+    /// 画面を開いたとき・戻ってきたときに、最初の録音が遅れないようにしておく
+    func warmUpMic() async {
+        await listener.warmUp()
+    }
+
+    /// 1 回押して始める。言い終わると自動で採点する
     func startListening() async {
-        guard phase == .ready else { return }
+        guard let id = beginRecording(.tap) else { return }
+        await record(id: id)
+    }
+
+    /// ボタンを押したとき。すぐ指が離れても取りこぼさないよう、状態はここで同期的に変える
+    @discardableResult
+    func startHolding() -> Task<Void, Never>? {
+        guard let id = beginRecording(.hold) else { return nil }
+        return Task { await record(id: id) }
+    }
+
+    /// 指を離したとき。少しだけ録り続けてから採点する
+    func endHolding() {
+        guard recordingStyle == .hold else { return }
+        switch phase {
+        case .preparing:
+            releasedEarly = true
+        case .listening:
+            if let recordingStartedAt, now().timeIntervalSince(recordingStartedAt) < Self.minimumHold {
+                cancelRecording(.heldTooShort)
+            } else {
+                phase = .scoring
+                listener.stop(trailing: Self.releaseTail)
+            }
+        case .ready, .scoring, .result, .warmUpFinished:
+            break
+        }
+    }
+
+    private func beginRecording(_ style: RecordingStyle) -> Int? {
+        guard phase == .ready else { return nil }
         stopSpeaking()
         listeningID += 1
-        let id = listeningID
+        recordingStyle = style
+        releasedEarly = false
+        recordingStartedAt = nil
         notice = nil
         phase = .preparing
+        return listeningID
+    }
 
+    /// マイクが動き始めた。もう要らない録音なら false を返してやめさせる
+    private func recordingStarted(id: Int) -> Bool {
+        guard id == listeningID else { return false }
+        if releasedEarly {
+            cancelRecording(.heldTooShort)
+            return false
+        }
+        recordingStartedAt = now()
+        phase = .listening
+        return true
+    }
+
+    private func cancelRecording(_ notice: Notice?) {
+        listeningID += 1
+        listener.stop(trailing: 0)
+        backToReady(notice)
+    }
+
+    private func record(id: Int) async {
         let availability = await listener.prepare()
         guard id == listeningID else { return }
         switch availability {
@@ -153,9 +233,12 @@ final class PracticeViewModel {
         case .unavailable: return backToReady(.listeningUnavailable)
         }
 
-        phase = .listening
+        // 許可を聞かれている間に指が離れたときは、マイクを動かさずに押し方を案内する
+        if releasedEarly { return cancelRecording(.heldTooShort) }
         do {
-            let heard = try await listener.listen()
+            let heard = try await listener.listen(until: recordingStyle == .hold ? .stopOnly : .silence) { [weak self] in
+                self?.recordingStarted(id: id) ?? false
+            }
             guard id == listeningID else { return }
             // 雑音などで何も聞こえなかった回を 0 点にして、レベルを下げない
             if Grader.normalize(heard).isEmpty {
@@ -173,7 +256,8 @@ final class PracticeViewModel {
     /// 言い終わりの自動判定を待たずに採点する
     func finishListening() {
         guard phase == .listening else { return }
-        listener.stop()
+        phase = .scoring
+        listener.stop(trailing: 0)
     }
 
     /// 言えなかったときに答えを見る。0 点として記録し、あとでもう一度出す
@@ -224,7 +308,7 @@ final class PracticeViewModel {
         guard warmUp == nil else { return false }
         switch phase {
         case .ready, .result: return true
-        case .preparing, .listening, .warmUpFinished: return false
+        case .preparing, .listening, .scoring, .warmUpFinished: return false
         }
     }
 
@@ -275,10 +359,8 @@ final class PracticeViewModel {
     /// 画面を離れたら、読み上げとマイクを止める（聞き取り中の回は採点しない）
     func suspend() {
         stopSpeaking()
-        guard phase == .preparing || phase == .listening else { return }
-        listeningID += 1
-        listener.stop()
-        backToReady(nil)
+        guard isUsingMic else { return }
+        cancelRecording(nil)
     }
 
     // MARK: -

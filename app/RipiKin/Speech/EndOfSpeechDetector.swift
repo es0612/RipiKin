@@ -12,6 +12,7 @@ struct EndOfSpeechDetector: Sendable {
         case maximum
     }
 
+    private let end: ListeningEnd
     private let silence: TimeInterval
     private let initialWait: TimeInterval
     private let maximum: TimeInterval
@@ -20,17 +21,20 @@ struct EndOfSpeechDetector: Sendable {
     private var lastChangeAt: TimeInterval?
 
     /// - Parameters:
+    ///   - end: `.stopOnly` なら、黙っていても終わらせず、最長の秒数だけを見る
     ///   - silence: 何か聞こえたあと、途中結果がこの秒数変わらなければ言い終わり。
     ///     端末内の認識は 1.5〜2 秒の間があくと前半の文字を捨てることがある（iOS 17・18 の報告:
     ///     https://developer.apple.com/forums/thread/731761 ）ので、それより短くしておく
     ///   - initialWait: 話し始めるのを待つ秒数（思い出す時間を含む）
     ///   - maximum: 話し続けていても打ち切る秒数
     init(
+        until end: ListeningEnd = .silence,
         silence: TimeInterval = 1.3,
         initialWait: TimeInterval = 8,
         maximum: TimeInterval = 30,
         startedAt: TimeInterval
     ) {
+        self.end = end
         self.silence = silence
         self.initialWait = initialWait
         self.maximum = maximum
@@ -47,6 +51,7 @@ struct EndOfSpeechDetector: Sendable {
     /// 言い終わりなら、その理由。まだなら nil
     func finishReason(at time: TimeInterval) -> FinishReason? {
         if time - startedAt >= maximum { return .maximum }
+        guard end == .silence else { return nil }
         guard let lastChangeAt else {
             return time - startedAt >= initialWait ? .nothingHeard : nil
         }
