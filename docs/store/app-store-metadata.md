@@ -27,8 +27,8 @@
 
 【練習の流れ】
 1. 英文が流れるので聞く（文字は出ません。「聞く」「ゆっくり」で聞き直せます）
-2. マイクに向かって、そのまままねする
-3. 言い終わると自動で採点。言えた単語は緑、落ちた単語は赤で出ます
+2. ボタンを押したまま、そのまままねする
+3. 指を離すと採点。言えた単語は緑、落ちた単語は赤で出ます
 
 【前半を忘れる人のための「区切って練習」】
 長い文がうまく言えなかったら、前から 1 区切りずつ伸ばして、全文まで進めます。
@@ -74,10 +74,10 @@
 
 ## 8. 審査のためのメモ（App Review に見せる文）
 
-ログインは不要です。起動すると英文の読み上げが始まります。「マイクでまねする」を押し、マイクと音声認識を許可して、聞いた英文をそのまま言うと、言い終わりを自動で判定して採点します。緑の単語が言えた単語、赤の単語が落ちた単語です。
+ログインは不要です。起動すると英文の読み上げが始まります。「押したまま話す」を押すと、最初だけマイクと音声認識の許可を聞かれます。許可したあと、ボタンを押したまま聞いた英文を言い、指を離すと採点します。緑の単語が言えた単語、赤の単語が落ちた単語です。
 聞き取りは iOS の音声認識（Speech フレームワーク）を使い、録音は保存しません。
 
-No sign-in is required. An English sentence is read aloud on launch. Tap the blue microphone button, allow microphone and speech recognition access, and repeat the sentence. The app scores it automatically when you stop speaking (green = said, red = missed). Speech is transcribed with Apple's Speech framework, and no audio is stored.
+No sign-in is required. An English sentence is read aloud on launch. Press the blue microphone button; on first use, allow microphone and speech recognition access. Then press and hold the button while you repeat the sentence, and release it to get a score (green = said, red = missed). Speech is transcribed with Apple's Speech framework, and no audio is stored.
 
 ## 9. 配信の設定（案）
 
@@ -86,5 +86,5 @@ No sign-in is required. An English sentence is read aloud on launch. Tap the blu
 | 配信する国 | すべての国と地域（画面は日本語だけ） |
 | 公開のしかた | 審査に通った後、手動で公開 |
 | 第三者のコンテンツ | 含まない（例文は 120 文とも自作） |
-| ビルド | 1.0 (2)（2026-12-24 に shinya が iPhone で確認） |
+| ビルド | 「押している間だけ録音」を入れた版（ビルド 3、未確認） |
 | スクリーンショット | `docs/store/screenshots/` の 4 枚（6.9 インチ、01 から 04 の順） |

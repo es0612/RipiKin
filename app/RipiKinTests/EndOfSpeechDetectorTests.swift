@@ -29,6 +29,15 @@ struct EndOfSpeechDetectorTests {
         #expect(detector.finishReason(at: 8) == .nothingHeard)
     }
 
+    @Test("押している間だけ聞くときは、黙っていても 30 秒までは終わらない")
+    func ignoresSilenceWhileHeld() {
+        var detector = EndOfSpeechDetector(until: .stopOnly, startedAt: 0)
+        #expect(detector.finishReason(at: 15) == nil)
+        detector.textChanged("I like", at: 16)
+        #expect(detector.finishReason(at: 29.9) == nil)
+        #expect(detector.finishReason(at: 30) == .maximum)
+    }
+
     @Test("話し続けていても 30 秒で打ち切る")
     func stopsAtMaximum() {
         var detector = EndOfSpeechDetector(startedAt: 0)

@@ -20,7 +20,7 @@ final class SystemSpeechListener: SpeechListening {
         case heard(String, isFinal: Bool)
         case failed(domain: String, code: Int)
         case tick
-        case stopRequested
+        case stopRequested(trailing: TimeInterval)
     }
 
     private struct Active: Sendable {
@@ -60,11 +60,15 @@ final class SystemSpeechListener: SpeechListening {
         return nil
     }
 
-    func stop() {
-        active.withLock { _ = $0?.continuation.yield(.stopRequested) }
+    func stop(trailing: TimeInterval) {
+        active.withLock { _ = $0?.continuation.yield(.stopRequested(trailing: trailing)) }
     }
 
-    func listen() async throws -> String {
+    func listen(
+        until end: ListeningEnd,
+        onStart: @escaping @MainActor @Sendable () -> Bool
+    ) async throws -> String {
+        let requestedAt = Self.now
         guard let recognizer = await Self.availableRecognizer() else {
             throw ListeningError.recognizerUnavailable
         }
@@ -118,10 +122,13 @@ final class SystemSpeechListener: SpeechListening {
 
         engine.prepare()
         try engine.start()
-        AppLog.speech.debug("聞き取り開始: 端末内=\(request.requiresOnDeviceRecognition)")
+        let startupTime = Self.now - requestedAt
+        AppLog.speech.debug("聞き取り開始: 端末内=\(request.requiresOnDeviceRecognition) 準備=\(startupTime) 秒")
+        guard await onStart() else { return "" }
 
-        var detector = EndOfSpeechDetector(startedAt: Self.now)
-        var heard = ""
+        var detector = EndOfSpeechDetector(until: end, startedAt: Self.now)
+        var transcript = TranscriptAssembler()
+        var stopAt: TimeInterval?
         var audioEndedAt: TimeInterval?
 
         // マイクをすぐ離し、あとは最終結果を待つだけにする
@@ -137,25 +144,27 @@ final class SystemSpeechListener: SpeechListening {
         loop: for await event in events {
             switch event {
             case .heard(let text, let isFinal):
-                // 終わり際に空の結果が届くことがある。聞こえていた途中結果を消さない
-                if !text.isEmpty { heard = text }
+                transcript.update(text, at: Self.now)
                 detector.textChanged(text, at: Self.now)
                 if isFinal { break loop }
             case .failed(let domain, let code):
                 AppLog.speech.info("認識のエラー: \(domain, privacy: .public)/\(code)")
                 // 途中まで聞こえていれば、それを採点に使う
-                if !heard.isEmpty || audioEndedAt != nil || Self.isNoSpeech(domain: domain, code: code) { break loop }
+                if !transcript.text.isEmpty || audioEndedAt != nil || Self.isNoSpeech(domain: domain, code: code) { break loop }
                 throw ListeningError.recognitionFailed(domain: domain, code: code)
-            case .stopRequested:
-                endAudio("停止")
+            case .stopRequested(let trailing):
+                if trailing > 0 { stopAt = Self.now + trailing } else { endAudio("停止") }
             case .tick:
                 if let audioEndedAt {
                     if Self.now - audioEndedAt >= Self.finalResultTimeout { break loop }
+                } else if let stopAt, Self.now >= stopAt {
+                    endAudio("停止")
                 } else if let reason = detector.finishReason(at: Self.now) {
                     endAudio(String(describing: reason))
                 }
             }
         }
+        let heard = transcript.text
         AppLog.speech.debug("聞き取り終了: \(heard, privacy: .public)")
         return heard
     }
