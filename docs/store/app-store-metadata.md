@@ -86,5 +86,5 @@ No sign-in is required. An English sentence is read aloud on launch. Press the b
 | 配信する国 | すべての国と地域（画面は日本語だけ） |
 | 公開のしかた | 審査に通った後、手動で公開 |
 | 第三者のコンテンツ | 含まない（例文は 120 文とも自作） |
-| ビルド | 「押している間だけ録音」を入れた版（ビルド 3、未確認） |
+| ビルド | 1.0 (3)（「押している間だけ録音」の版。2026-12-25 に shinya が iPhone で確認） |
 | スクリーンショット | `docs/store/screenshots/` の 4 枚（6.9 インチ、01 から 04 の順） |
