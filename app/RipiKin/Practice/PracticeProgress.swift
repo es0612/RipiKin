@@ -76,6 +76,22 @@ struct PracticeProgress: Codable, Equatable, Sendable {
     var answeredCount: Int = 0
 }
 
+extension PracticeProgress {
+    /// 前の版で保存したデータに無い項目は、初期値で埋める（#20）。
+    /// 自動の読み込みは、初期値があっても項目が 1 つ無いだけで全体が失敗し、レベルと記録が Lv1 に戻る。
+    /// 項目を足したら、ここにも 1 行足す。`RetryItem` と `Best` に足すときは、省略可能（`?`）にするか同じ形の読み込みを書く。
+    init(from decoder: Decoder) throws {
+        let saved = try decoder.container(keyedBy: CodingKeys.self)
+        self.init()
+        level = try saved.decodeIfPresent(Int.self, forKey: .level) ?? level
+        recentScores = try saved.decodeIfPresent([Int].self, forKey: .recentScores) ?? recentScores
+        history = try saved.decodeIfPresent([Int].self, forKey: .history) ?? history
+        retryQueue = try saved.decodeIfPresent([RetryItem].self, forKey: .retryQueue) ?? retryQueue
+        bestScores = try saved.decodeIfPresent([String: Best].self, forKey: .bestScores) ?? bestScores
+        answeredCount = try saved.decodeIfPresent(Int.self, forKey: .answeredCount) ?? answeredCount
+    }
+}
+
 /// 1 回答えたあとに、画面で知らせること
 enum AttemptOutcome: Equatable, Sendable {
     case levelUp(to: Int)

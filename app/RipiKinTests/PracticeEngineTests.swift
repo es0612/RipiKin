@@ -295,7 +295,58 @@ struct DisplayAndStoreTests {
         let suiteName = "PracticeEngineTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
-        defaults.set(Data("not json".utf8), forKey: ProgressStore.defaultKey)
-        #expect(ProgressStore(defaults: defaults).load() == PracticeProgress())
+        let broken = Data("not json".utf8)
+        defaults.set(broken, forKey: ProgressStore.defaultKey)
+        let store = ProgressStore(defaults: defaults)
+        #expect(store.load() == PracticeProgress())
+
+        // 答えて上書きしても、読めなかったデータの控えは残る（#20）
+        store.save(PracticeProgress())
+        #expect(defaults.data(forKey: store.unreadableKey) == broken)
+    }
+
+    /// 1.0 が保存する形。これからの版でも読めることを守るので、書き換えない（#20）
+    private static let savedByVersion1 = """
+    {"level":3,"recentScores":[82,90],"history":[60,82,90],"retryQueue":[{"sentenceID":"a","due":5}],\
+    "bestScores":{"b":{"level":3,"score":90}},"answeredCount":3}
+    """
+
+    private static let progressOfVersion1 = PracticeProgress(
+        level: 3,
+        recentScores: [82, 90],
+        history: [60, 82, 90],
+        retryQueue: [PracticeProgress.RetryItem(sentenceID: "a", due: 5)],
+        bestScores: ["b": PracticeProgress.Best(level: 3, score: 90)],
+        answeredCount: 3
+    )
+
+    @Test("1.0 で保存した進み具合を読める")
+    func decodesVersion1() throws {
+        let progress = try JSONDecoder().decode(PracticeProgress.self, from: Data(Self.savedByVersion1.utf8))
+        #expect(progress == Self.progressOfVersion1)
+    }
+
+    @Test("保存したデータに無い項目があっても、ほかの項目は消えない", arguments: [
+        "level", "recentScores", "history", "retryQueue", "bestScores", "answeredCount"
+    ])
+    func decodesWithMissingField(field: String) throws {
+        var object = try #require(
+            JSONSerialization.jsonObject(with: Data(Self.savedByVersion1.utf8)) as? [String: Any]
+        )
+        #expect(object.removeValue(forKey: field) != nil)
+        let data = try JSONSerialization.data(withJSONObject: object)
+
+        var expected = Self.progressOfVersion1
+        let initial = PracticeProgress()
+        switch field {
+        case "level": expected.level = initial.level
+        case "recentScores": expected.recentScores = initial.recentScores
+        case "history": expected.history = initial.history
+        case "retryQueue": expected.retryQueue = initial.retryQueue
+        case "bestScores": expected.bestScores = initial.bestScores
+        case "answeredCount": expected.answeredCount = initial.answeredCount
+        default: Issue.record("知らない項目: \(field)")
+        }
+        #expect(try JSONDecoder().decode(PracticeProgress.self, from: data) == expected)
     }
 }
