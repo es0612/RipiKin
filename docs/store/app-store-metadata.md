@@ -79,13 +79,13 @@
 
 No sign-in is required. An English sentence is read aloud on launch. Press the blue microphone button; on first use, allow microphone and speech recognition access. Then press and hold the button while you repeat the sentence, and release it to get a score (green = said, red = missed). Speech is transcribed with Apple's Speech framework, and no audio is stored.
 
-### 2026-12-25 の問い合わせ（Guideline 2.1 Information Needed）への返事（案、未送信）
+### 2026-12-25 の問い合わせ（Guideline 2.1 Information Needed）への返事（2026-12-27 送信済み）
 
-Apple から、新しいアプリの審査に要る情報として、実機の画面収録と 6 項目の説明を求められた。不具合の指摘ではない。返事に動画を付け、同じ文を審査メモにも足す。
+Apple から、新しいアプリの審査に要る情報として、実機の画面収録と 6 項目の説明を求められた。不具合の指摘ではない。返事に 44 秒の動画（ホーム画面から開き、2 文の採点まで）を付け、同じ文を審査メモにも足し、1.0 (3) のまま再提出した。再提出は、版のページの「審査内容を更新」を押してから「App Reviewに再提出」。
 
 > Thank you for reviewing RipiKin (リピ筋). Here is the requested information.
 >
-> 1. Screen recording: attached. It was captured on a physical iPhone and starts with launching the app. The app has no account registration, no user-generated content shared with others, and no paid content.
+> 1. Screen recording: attached. It was captured on a physical iPhone 16 Pro running iOS 27.3.1 and starts with launching the app. The learner's own voice is not audible in the recording because the iOS screen recorder captured only the app's sound. The app has no account registration, no user-generated content shared with others, and no paid content.
 >
 > 2. Purpose and audience: RipiKin is a practice app for Japanese speakers learning English who find "listen and repeat" questions difficult, where you hear a sentence once and say it back. Learners often forget the first half of a sentence while listening to the second half. The app reads a sentence aloud, listens to the learner repeat it, and shows which words were said and which were missed. It adjusts the difficulty automatically over six levels, and lets the learner build up a long sentence one chunk at a time.
 >
