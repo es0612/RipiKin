@@ -71,9 +71,18 @@ extension SystemSpeaker: AVSpeechSynthesizerDelegate {
 
 /// 読み上げと聞き取りで共通の音声設定。再生を含むので、消音スイッチが入っていても英文が聞こえる
 enum PracticeAudioSession {
+    /// - `defaultToSpeaker`: 何もつないでいないとき、耳に当てる受話口ではなくスピーカーから鳴らす
+    /// - `allowBluetoothA2DP`: Bluetooth のイヤホンから鳴らす。無いと出口の候補に入らず、スピーカーから鳴る（#28）
+    ///
+    /// イヤホンのマイクを使う `allowBluetoothHFP` は足さない。通話用の接続になり、英文の音質が落ちるため。
+    /// 声は iPhone のマイクで拾う
+    static var options: AVAudioSession.CategoryOptions { [.defaultToSpeaker, .allowBluetoothA2DP] }
+
     static func activate() throws {
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
+        try session.setCategory(.playAndRecord, mode: .default, options: options)
         try session.setActive(true)
+        let outputs = session.currentRoute.outputs.map(\.portType.rawValue).joined(separator: ",")
+        AppLog.speech.debug("音の出口: \(outputs, privacy: .public)")
     }
 }
