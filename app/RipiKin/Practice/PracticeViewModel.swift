@@ -69,6 +69,8 @@ final class PracticeViewModel {
     private(set) var notice: Notice?
     private(set) var recordingStyle: RecordingStyle = .hold
     private(set) var isSpeaking = false
+    /// 聞く前の画面で、いまの文の意味を出しているか。次の文では伏せた状態に戻る (#21)
+    private(set) var isMeaningShown = false
     private(set) var picked: PickedSentence
     /// 新しく聞く英文が出るたびに増える。画面はこれを見て、最初の 1 回を自動で読む
     private(set) var promptID = 0
@@ -154,6 +156,12 @@ final class PracticeViewModel {
         await speaker.speak(target, rate: slow ? Self.slowRate : rate)
         guard id == speakingID else { return }
         isSpeaking = false
+    }
+
+    /// 日本語の意味を、まねする前に見る。英文は伏せたままなので、点数の数え方は変えない (#21)
+    func showMeaning() {
+        guard phase == .ready else { return }
+        isMeaningShown = true
     }
 
     // MARK: 話す
@@ -354,6 +362,7 @@ final class PracticeViewModel {
         if let next = PracticeEngine.pickNext(from: pool, currentID: sentence.id, progress: &progress) {
             picked = next
         }
+        isMeaningShown = false
     }
 
     /// 画面を離れたら、読み上げとマイクを止める（聞き取り中の回は採点しない）

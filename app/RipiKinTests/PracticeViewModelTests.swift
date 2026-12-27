@@ -178,6 +178,35 @@ struct PracticeViewModelTests {
         #expect(store.load().retryQueue.map(\.sentenceID) == ["a"])
     }
 
+    @Test("聞く前に意味を見られる。同じ文では出したままで、次の文では伏せる (#21)")
+    func showMeaning() async {
+        let model = makeModel([coffee, cold])
+        #expect(!model.isMeaningShown)
+        model.showMeaning()
+        #expect(model.isMeaningShown)
+
+        listener.results = [.success(model.target)]
+        await model.startListening()
+        // 意味を見た回も、ふだんと同じように数える
+        #expect(model.progress.history == [100])
+        model.tryAgain()
+        #expect(model.isMeaningShown)
+
+        model.revealAnswer()
+        model.next()
+        #expect(model.phase == .ready)
+        #expect(!model.isMeaningShown)
+    }
+
+    @Test("聞き取り中は、意味を出す操作を受け付けない (#21)")
+    func meaningIsIgnoredWhileListening() async {
+        let model = makeModel()
+        listener.results = [.success("I like coffee")]
+        listener.onListen = { model.showMeaning() }
+        await model.startListening()
+        #expect(!model.isMeaningShown)
+    }
+
     @Test("許可が無い・認識が使えないときは、聞き取りを始めずに知らせる", arguments: [
         (ListeningAvailability.denied, PracticeViewModel.Notice.permissionDenied),
         (.unavailable, .listeningUnavailable)
