@@ -119,8 +119,22 @@ struct PracticeView: View {
                 Text("\(model.wordCount) 語の文")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                meaning
                 status
             }
+        }
+    }
+
+    /// 聞き取れても意味が分からないときの助け。ふだんは試験と同じく、聞くだけで始める (#21)
+    @ViewBuilder private var meaning: some View {
+        if model.isMeaningShown {
+            Text("意味：" + model.sentence.japanese)
+                .font(.body)
+        } else {
+            Button("意味を見る") { model.showMeaning() }
+                .font(.subheadline)
+                .buttonStyle(.bordered)
+                .disabled(model.phase != .ready)
         }
     }
 
