@@ -85,7 +85,7 @@ Apple から、新しいアプリの審査に要る情報として、実機の�
 
 > Thank you for reviewing RipiKin (リピ筋). Here is the requested information.
 >
-> 1. Screen recording: attached. It was captured on a physical iPhone and starts with launching the app. The app has no account registration, no user-generated content shared with others, and no paid content.
+> 1. Screen recording: attached. It was captured on a physical iPhone 16 Pro running iOS 27.3.1 and starts with launching the app. The learner's own voice is not audible in the recording because the iOS screen recorder captured only the app's sound. The app has no account registration, no user-generated content shared with others, and no paid content.
 >
 > 2. Purpose and audience: RipiKin is a practice app for Japanese speakers learning English who find "listen and repeat" questions difficult, where you hear a sentence once and say it back. Learners often forget the first half of a sentence while listening to the second half. The app reads a sentence aloud, listens to the learner repeat it, and shows which words were said and which were missed. It adjusts the difficulty automatically over six levels, and lets the learner build up a long sentence one chunk at a time.
 >
