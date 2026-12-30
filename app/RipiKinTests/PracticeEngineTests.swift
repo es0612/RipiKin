@@ -67,6 +67,85 @@ struct RetryTests {
         #expect(progress.retryQueue == [PracticeProgress.RetryItem(sentenceID: "a", due: 3)])
     }
 
+    // MARK: 結果を見た直後の「もう一回」 (#33)
+
+    @Test("80 点未満の直後の「もう一回」で言えても列に残り、ほかの文を 2 問はさんで出る。そこで言えたら外れる")
+    func tryAgainKeepsRetry() {
+        var progress = PracticeProgress()
+        var rng = SplitMix64(state: 1)
+        let bank = [a, b, c]
+
+        PracticeEngine.record(score: 60, for: a, in: &progress)
+        #expect(PracticeEngine.record(score: 90, for: a, isTryAgain: true, in: &progress) == .passedButWillRetry)
+        #expect(progress.retryQueue == [PracticeProgress.RetryItem(sentenceID: "a", due: 4)])
+
+        let first = PracticeEngine.pickNext(from: bank, currentID: "a", progress: &progress, using: &rng)
+        #expect(first?.isRetry == false)
+        PracticeEngine.record(score: 90, for: b, in: &progress)
+
+        // 数え直していなければ、ここで（1 問あとに）出てしまう
+        let second = PracticeEngine.pickNext(from: bank, currentID: "b", progress: &progress, using: &rng)
+        #expect(second?.isRetry == false)
+        PracticeEngine.record(score: 90, for: c, in: &progress)
+
+        let third = PracticeEngine.pickNext(from: bank, currentID: "c", progress: &progress, using: &rng)
+        #expect(third == PickedSentence(sentence: a, isRetry: true))
+        #expect(PracticeEngine.record(score: 80, for: a, in: &progress) == .passed)
+        #expect(progress.retryQueue.isEmpty)
+    }
+
+    @Test("「もう一回」を続けて 80 点以上を重ねても、ほかの文をはさむまでは外れない")
+    func repeatedTryAgainKeepsRetry() {
+        var progress = PracticeProgress()
+        PracticeEngine.record(score: 0, for: a, in: &progress)
+        for _ in 0..<3 {
+            #expect(PracticeEngine.record(score: 100, for: a, isTryAgain: true, in: &progress) == .passedButWillRetry)
+        }
+        #expect(progress.retryQueue == [PracticeProgress.RetryItem(sentenceID: "a", due: 6)])
+    }
+
+    @Test("「もう一回」でも 80 点未満なら、そこから 2 問あとに数え直す")
+    func failedTryAgainRestartsGap() {
+        var progress = PracticeProgress()
+        PracticeEngine.record(score: 50, for: a, in: &progress)
+        #expect(PracticeEngine.record(score: 40, for: a, isTryAgain: true, in: &progress) == .willRetry)
+        #expect(progress.retryQueue == [PracticeProgress.RetryItem(sentenceID: "a", due: 4)])
+    }
+
+    @Test("最初から 80 点以上だった文の「もう一回」は、今までどおり")
+    func tryAgainAfterPassing() {
+        var progress = PracticeProgress()
+        PracticeEngine.record(score: 90, for: a, in: &progress)
+        #expect(PracticeEngine.record(score: 90, for: a, isTryAgain: true, in: &progress) == .passed)
+        #expect(progress.retryQueue.isEmpty)
+        // 「もう一回」で落としたら、ふつうの 80 点未満と同じ
+        #expect(PracticeEngine.record(score: 60, for: a, isTryAgain: true, in: &progress) == .willRetry)
+        #expect(progress.retryQueue == [PracticeProgress.RetryItem(sentenceID: "a", due: 5)])
+    }
+
+    @Test("ほかの文の再出題の順番は、「もう一回」で変わらない")
+    func tryAgainLeavesOtherRetries() {
+        var progress = PracticeProgress()
+        PracticeEngine.record(score: 60, for: b, in: &progress)
+        PracticeEngine.record(score: 60, for: a, in: &progress)
+        PracticeEngine.record(score: 90, for: a, isTryAgain: true, in: &progress)
+        #expect(progress.retryQueue == [
+            PracticeProgress.RetryItem(sentenceID: "b", due: 3),
+            PracticeProgress.RetryItem(sentenceID: "a", due: 5)
+        ])
+    }
+
+    @Test("直前の回でレベルが下がっていたら、列には残すが「2 問あとに」とは知らせない")
+    func tryAgainAfterLevelDown() {
+        var progress = PracticeProgress()
+        progress.level = 2
+        progress.recentScores = [0, 0, 0, 0]
+        let x = sentence("x", level: 2)
+        #expect(PracticeEngine.record(score: 0, for: x, in: &progress) == .levelDown(to: 1))
+        #expect(PracticeEngine.record(score: 90, for: x, isTryAgain: true, in: &progress) == .passed)
+        #expect(progress.retryQueue.map(\.sentenceID) == ["x"])
+    }
+
     @Test("ほかのレベルの再出題は出さずに残す")
     func retryOfOtherLevelStays() {
         var progress = PracticeProgress()
@@ -125,6 +204,18 @@ struct LevelTests {
             PracticeEngine.record(score: 100, for: bank[index], in: &progress)
         }
         #expect(progress.level == 1)
+    }
+
+    @Test("「もう一回」の点数は、今までどおりレベルの判定に数える (#33)")
+    func tryAgainCountsForLevel() {
+        var progress = PracticeProgress()
+        for index in 0..<3 {
+            PracticeEngine.record(score: 100, for: bank[index], in: &progress)
+        }
+        #expect(PracticeEngine.record(score: 0, for: bank[3], in: &progress) == .willRetry)
+        // 直近 5 回 = 100, 100, 100, 0, 100 で平均 80 点、80 点以上の文が 4 文
+        #expect(PracticeEngine.record(score: 100, for: bank[3], isTryAgain: true, in: &progress) == .levelUp(to: 2))
+        #expect(progress.retryQueue.map(\.sentenceID) == ["s4"])
     }
 
     @Test("80 点以上の文はいまのレベルの文だけ数える")
@@ -265,6 +356,7 @@ struct DisplayAndStoreTests {
     func outcomeMessages() {
         #expect(AttemptOutcome.levelUp(to: 2).message == "レベルアップ！ Lv2（5〜6 語）へ。次の文から少し長く・速くなります")
         #expect(AttemptOutcome.levelDown(to: 1).message == "Lv1 に戻して、短い文で慣らします")
+        #expect(AttemptOutcome.passedButWillRetry.message == "言えました。2 問あとにもう一度たしかめます")
         #expect(AttemptOutcome.notCounted.message.isEmpty)
     }
 

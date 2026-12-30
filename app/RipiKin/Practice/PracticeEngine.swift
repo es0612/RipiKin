@@ -23,11 +23,13 @@ enum PracticeEngine {
 
     /// 1 文に答えた結果を記録し、画面で知らせることを返す。
     /// 区切って練習の回（`isChunkPractice`）は何も変えない。
+    /// 結果を見た直後の「もう一回」（`isTryAgain`）は、答えを見たばかりなので、言えても再出題の列から外さない (#33)。
     @discardableResult
     static func record(
         score: Int,
         for sentence: PracticeSentence,
         isChunkPractice: Bool = false,
+        isTryAgain: Bool = false,
         in progress: inout PracticeProgress
     ) -> AttemptOutcome {
         guard !isChunkPractice else { return .notCounted }
@@ -44,10 +46,16 @@ enum PracticeEngine {
         let previousBest = progress.bestScores[sentence.id]?.score ?? 0
         progress.bestScores[sentence.id] = PracticeProgress.Best(level: sentence.level, score: max(previousBest, score))
 
-        // 再出題: 80 点未満なら 2 問あとに（もう列にあれば足さない）、80 点以上なら列から外す
-        if score < passScore {
-            if !progress.retryQueue.contains(where: { $0.sentenceID == sentence.id }) {
-                progress.retryQueue.append(.init(sentenceID: sentence.id, due: progress.answeredCount + retryGap))
+        // 再出題: 80 点未満なら 2 問あとに（もう列にあれば足さない）、80 点以上なら列から外す。
+        // 列にある文の「もう一回」は、点数によらず列に残し、ここから 2 問あとに数え直す
+        let due = progress.answeredCount + retryGap
+        let queuedIndex = progress.retryQueue.firstIndex { $0.sentenceID == sentence.id }
+        let staysQueued = isTryAgain && queuedIndex != nil
+        if isTryAgain, let queuedIndex {
+            progress.retryQueue[queuedIndex] = .init(sentenceID: sentence.id, due: due)
+        } else if score < passScore {
+            if queuedIndex == nil {
+                progress.retryQueue.append(.init(sentenceID: sentence.id, due: due))
             }
         } else {
             progress.retryQueue.removeAll { $0.sentenceID == sentence.id }
@@ -70,7 +78,9 @@ enum PracticeEngine {
                 return .levelDown(to: progress.level)
             }
         }
-        return score >= passScore ? .passed : .willRetry
+        guard score >= passScore else { return .willRetry }
+        // 直前の回でレベルが変わっていたら、前のレベルの文は 2 問あとには出ないので、そうは知らせない
+        return staysQueued && sentence.level == progress.level ? .passedButWillRetry : .passed
     }
 
     // MARK: 次の文を選ぶ

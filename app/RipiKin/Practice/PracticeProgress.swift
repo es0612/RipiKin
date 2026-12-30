@@ -96,8 +96,10 @@ extension PracticeProgress {
 enum AttemptOutcome: Equatable, Sendable {
     case levelUp(to: Int)
     case levelDown(to: Int)
-    /// 80 点以上（再出題の列から外れた）
+    /// 80 点以上（再出題の列には無い）
     case passed
+    /// 80 点未満を取った直後の「もう一回」で 80 点以上（再出題の列に残し、2 問あとにもう一度出す）
+    case passedButWillRetry
     /// 80 点未満（2 問あとにもう一度出る）
     case willRetry
     /// 区切って練習の回（レベル判定と再出題の数に入れない）
@@ -112,6 +114,8 @@ enum AttemptOutcome: Equatable, Sendable {
             return "Lv\(level) に戻して、短い文で慣らします"
         case .passed:
             return "合格ライン！"
+        case .passedButWillRetry:
+            return "言えました。2 問あとにもう一度たしかめます"
         case .willRetry:
             return "2 問あとにもう一度出ます"
         case .notCounted:
