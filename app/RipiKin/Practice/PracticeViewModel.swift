@@ -91,6 +91,8 @@ final class PracticeViewModel {
     /// マイクが動き始める前に、指が離れた
     @ObservationIgnored private var releasedEarly = false
     @ObservationIgnored private var recordingStartedAt: Date?
+    /// いまの文は、結果を見た直後の「もう一回」か。次の文を選ぶと戻す (#33)
+    @ObservationIgnored private var isTryingAgain = false
 
     /// `sentences` は空にしない（例文はアプリに入っている）
     init(
@@ -281,6 +283,7 @@ final class PracticeViewModel {
         guard case .result = phase else { return }
         stopSpeaking()
         picked = PickedSentence(sentence: sentence, isRetry: true)
+        isTryingAgain = true
         backToReady(nil)
     }
 
@@ -362,6 +365,7 @@ final class PracticeViewModel {
         if let next = PracticeEngine.pickNext(from: pool, currentID: sentence.id, progress: &progress) {
             picked = next
         }
+        isTryingAgain = false
         isMeaningShown = false
     }
 
@@ -394,7 +398,13 @@ final class PracticeViewModel {
     private func finish(heard: String) {
         stopSpeaking()
         let grade = Grader.grade(reference: target, said: heard)
-        let outcome = PracticeEngine.record(score: grade.score, for: sentence, isChunkPractice: chunkStep != nil, in: &progress)
+        let outcome = PracticeEngine.record(
+            score: grade.score,
+            for: sentence,
+            isChunkPractice: chunkStep != nil,
+            isTryAgain: isTryingAgain,
+            in: &progress
+        )
         store.save(progress)
         if chunkStep == nil { warmUp?.record(score: grade.score, for: sentence) }
         AppLog.practice.debug("採点: \(self.sentence.id, privacy: .public) \(grade.score) 点")

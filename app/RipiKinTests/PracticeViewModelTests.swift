@@ -251,6 +251,38 @@ struct PracticeViewModelTests {
         #expect(!model.picked.isRetry)
     }
 
+    @Test("答えを見た直後の「もう一回」で言えても、ほかの文を 2 問はさんでもう一度出る (#33)")
+    func tryAgainKeepsRetry() async {
+        let tea = PracticeSentence(id: "t", level: 1, english: "She drinks green tea.", japanese: "彼女は緑茶を飲みます。")
+        let model = makeModel([coffee, cold, tea])
+        let missed = model.sentence
+        func answerCorrectly() async {
+            listener.results = [.success(model.target)]
+            await model.startListening()
+        }
+
+        model.revealAnswer()
+        model.tryAgain()
+        await answerCorrectly()
+        #expect(result(of: model)?.outcome == .passedButWillRetry)
+
+        for _ in 0..<2 {
+            model.next()
+            #expect(model.sentence != missed)
+            #expect(!model.picked.isRetry)
+            await answerCorrectly()
+            #expect(result(of: model)?.outcome == .passed)
+        }
+
+        model.next()
+        #expect(model.sentence == missed)
+        #expect(model.picked.isRetry)
+        // 間をあけて言えたので、列から外れる（直前の「もう一回」の扱いを引きずらない）
+        await answerCorrectly()
+        #expect(result(of: model)?.outcome == .passed)
+        #expect(store.load().retryQueue.isEmpty)
+    }
+
     @Test("聞き取り中に画面を離れたら、マイクを止めて採点しない")
     func suspendWhileListening() async {
         let model = makeModel()
