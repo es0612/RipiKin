@@ -104,24 +104,6 @@ enum AttemptOutcome: Equatable, Sendable {
     case willRetry
     /// 区切って練習の回（レベル判定と再出題の数に入れない）
     case notCounted
-
-    /// 画面に出す一言（試作の文言）
-    var message: String {
-        switch self {
-        case .levelUp(let level):
-            return "レベルアップ！ Lv\(level)（\(LevelInfo.info(for: level).wordsLabel)）へ。次の文から少し長く・速くなります"
-        case .levelDown(let level):
-            return "Lv\(level) に戻して、短い文で慣らします"
-        case .passed:
-            return "合格ライン！"
-        case .passedButWillRetry:
-            return "言えました。2 問あとにもう一度たしかめます"
-        case .willRetry:
-            return "2 問あとにもう一度出ます"
-        case .notCounted:
-            return ""
-        }
-    }
 }
 
 /// 選んだ次の文

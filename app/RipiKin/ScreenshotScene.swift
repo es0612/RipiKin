@@ -6,7 +6,9 @@ import Foundation
 enum ScreenshotScene: String, CaseIterable {
     /// 聞く前（文字は伏せたまま）
     case ready
-    /// 採点の結果（緑と赤）
+    /// マイクで話している途中
+    case listening
+    /// 採点の結果（言えた単語と落ちた単語）
     case result
     /// 区切って練習の途中
     case chunk
@@ -25,7 +27,7 @@ enum ScreenshotScene: String, CaseIterable {
     /// 場面に使う文
     private var sentenceIDs: Set<String> {
         switch self {
-        case .ready, .result: ["L3-02"]
+        case .ready, .listening, .result: ["L3-02"]
         case .chunk: ["L4-04"]
         case .warmup: Set(SentenceBank.all.filter { $0.level == 3 }.map(\.id))
         }
@@ -59,6 +61,10 @@ enum ScreenshotScene: String, CaseIterable {
         switch self {
         case .ready:
             break
+        case .listening:
+            listener.reply = model.target
+            listener.keepsListening = true
+            await model.startListening()
         case .result:
             listener.reply = "Can you send me the file Friday"
             await model.startListening()
@@ -86,6 +92,8 @@ enum ScreenshotScene: String, CaseIterable {
 @MainActor
 final class ScriptedListener: SpeechListening {
     var reply = ""
+    /// 話している途中の画面で止めておく
+    var keepsListening = false
 
     nonisolated func warmUp() async {}
     nonisolated func prepare() async -> ListeningAvailability { .ready }
@@ -93,7 +101,9 @@ final class ScriptedListener: SpeechListening {
         until end: ListeningEnd,
         onStart: @escaping @MainActor @Sendable () -> Bool
     ) async throws -> String {
-        await onStart() ? await reply : ""
+        guard await onStart() else { return "" }
+        while await keepsListening { try await Task.sleep(for: .milliseconds(200)) }
+        return await reply
     }
     nonisolated func stop(trailing: TimeInterval) {}
 }

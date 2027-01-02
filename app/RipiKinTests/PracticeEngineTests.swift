@@ -352,14 +352,6 @@ struct DisplayAndStoreTests {
         #expect(PracticeEngine.requirement(for: progress).caption == "最高レベル。直近 5 回の平均 71 点")
     }
 
-    @Test("レベルが変わったときの知らせ")
-    func outcomeMessages() {
-        #expect(AttemptOutcome.levelUp(to: 2).message == "レベルアップ！ Lv2（5〜6 語）へ。次の文から少し長く・速くなります")
-        #expect(AttemptOutcome.levelDown(to: 1).message == "Lv1 に戻して、短い文で慣らします")
-        #expect(AttemptOutcome.passedButWillRetry.message == "言えました。2 問あとにもう一度たしかめます")
-        #expect(AttemptOutcome.notCounted.message.isEmpty)
-    }
-
     @Test("レベルの表は範囲の外を端にそろえる")
     func levelInfo() {
         #expect(LevelInfo.info(for: 3).speechRate == 0.9)

@@ -10,37 +10,59 @@ struct PracticeView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// 指が離れたときだけでなく、着信などで操作が中断されたときも false に戻る
     @GestureState private var isHoldingMic = false
+    /// 合格した回数（手ざわりを返すきっかけ）
+    @State private var passedCount = 0
 
     init(model: PracticeViewModel) {
         _model = State(initialValue: model)
     }
 
+    /// 小さい iPhone。マイクを小さくして、文の札が見える高さを残す
+    @State private var isShort = false
+
     var body: some View {
-        ScrollView {
-            VStack(spacing: 12) {
-                LevelStatusView(progress: model.progress, outcome: outcome)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                warmUpBar
-                    .padding(.horizontal)
-                stage
-                    .padding(20)
-                    .frame(maxWidth: .infinity, minHeight: 220, alignment: .topLeading)
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
-                    .padding(.horizontal)
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 20) {
+                    LevelStatusView(progress: model.progress)
+                        .padding(.horizontal, AppMetrics.side)
+                        .padding(.top, 4)
+                        .padding(.bottom, 20)
+                        // 下に引っぱったときも、上の帯が青いままつながる
+                        .background(AppPalette.header.color.padding(.top, -1000))
+                    if dynamicTypeSize.isAccessibilitySize {
+                        largeWarmUpBar.padding(.horizontal, AppMetrics.side)
+                    }
+                    stage
+                        .padding(24)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                        .background(AppPalette.card.color, in: RoundedRectangle(cornerRadius: AppMetrics.cardRadius))
+                        .padding(.horizontal, AppMetrics.side)
+                }
+                .padding(.bottom, 12)
             }
-            .padding(.bottom)
+            .foregroundStyle(AppPalette.ink.color)
+            .background(AppPalette.page.color)
+            .onGeometryChange(for: Bool.self) { $0.size.height < 620 } action: { isShort = $0 }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                controls
+                    .padding(.horizontal, AppMetrics.side)
+                    .padding(.top, 12)
+                    .padding(.bottom, 12)
+                    .frame(maxWidth: .infinity)
+                    .background(AppPalette.page.color)
+            }
+            .navigationTitle("リピ筋")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(AppPalette.header.color, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbar { warmUpItems }
         }
-        .background(Color(.systemGroupedBackground))
-        // スクロールした文字が時計の行に重ならないようにする
-        .safeAreaInset(edge: .top, spacing: 0) {
-            Color.clear.frame(height: 0).background(.bar)
-        }
-        .safeAreaInset(edge: .bottom) {
-            controls
-                .controlSize(.large)
-                .buttonBorderShape(.roundedRectangle(radius: 14))
-                .padding()
-                .background(.bar)
+        .tint(AppPalette.accentText.color)
+        .sensoryFeedback(.success, trigger: passedCount)
+        .onChange(of: model.phase) { _, phase in
+            if case .result(let result) = phase, result.grade.score >= PracticeEngine.passScore { passedCount += 1 }
         }
         .task { await model.warmUpMic() }
         .task(id: model.promptID) { await model.playPrompt() }
@@ -56,195 +78,265 @@ struct PracticeView: View {
         if case .warmUpFinished(let summary) = model.phase { summary.stumbled != nil } else { true }
     }
 
-    private var outcome: AttemptOutcome? {
-        if case .result(let result) = model.phase { result.outcome } else { nil }
-    }
-
     // MARK: レッスン前のウォームアップ
 
-    @ViewBuilder private var warmUpBar: some View {
+    /// ふだんは上の帯に置く。上の帯の文字は大きくならないので、特大の文字では画面の中に出す
+    @ToolbarContentBuilder private var warmUpItems: some ToolbarContent {
         if let warmUp = model.warmUp {
-            HStack {
-                Label("レッスン前", systemImage: "timer")
+            ToolbarItem(placement: .topBarLeading) {
                 Text(timerInterval: warmUp.startedAt...warmUp.endsAt, countsDown: true)
-                    .monospacedDigit()
-                Spacer()
-                Button("終わる") { model.finishWarmUp() }
-                    .buttonStyle(.bordered)
-                    .disabled(!model.canPlay)
+                    .font(.headline.monospacedDigit())
+                    .foregroundStyle(AppPalette.onHeader.color)
+                    .frame(minWidth: 56)
+                    .accessibilityLabel("レッスン前の残り時間")
             }
-            .font(.subheadline.bold())
-        } else if model.canStartWarmUp {
-            Button {
-                model.startWarmUp()
-            } label: {
-                Label("レッスン前 5 分", systemImage: "timer").frame(maxWidth: .infinity)
+            if !dynamicTypeSize.isAccessibilitySize {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("終わる") { model.finishWarmUp() }
+                        .font(.subheadline.weight(.bold))
+                        .tint(AppPalette.onHeader.color)
+                        .disabled(!model.canPlay)
+                }
             }
-            .buttonStyle(.bordered)
+        } else if model.canStartWarmUp, !dynamicTypeSize.isAccessibilitySize {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    model.startWarmUp()
+                } label: {
+                    Label("レッスン前 5 分", systemImage: "timer")
+                        .labelStyle(.titleAndIcon)
+                        .font(.subheadline.weight(.bold))
+                }
+                .tint(AppPalette.onHeader.color)
+            }
         }
     }
 
-    // MARK: 文の枠
+    @ViewBuilder private var largeWarmUpBar: some View {
+        if model.warmUp != nil {
+            Button("終わる") { model.finishWarmUp() }
+                .buttonStyle(PillButtonStyle())
+                .disabled(!model.canPlay)
+        } else if model.canStartWarmUp {
+            Button("レッスン前 5 分") { model.startWarmUp() }
+                .buttonStyle(PillButtonStyle())
+        }
+    }
+
+    // MARK: 文の札
 
     @ViewBuilder private var stage: some View {
-        if case .warmUpFinished(let summary) = model.phase {
+        switch model.phase {
+        case .warmUpFinished(let summary):
             WarmUpSummaryView(summary: summary)
-        } else if case .result(let result) = model.phase {
-            VStack(alignment: .leading, spacing: 12) {
+        case .result(let result):
+            VStack(alignment: .leading, spacing: 16) {
                 if let step = model.chunkStep { chunkHeader(step: step) }
-                AttemptResultView(result: result, japanese: model.sentence.japanese)
+                AttemptResultView(
+                    result: result,
+                    japanese: model.sentence.japanese,
+                    hasNextChunk: model.hasNextChunk,
+                    suggestsRepeating: model.suggestsRepeatingChunk
+                )
                 if model.offersChunkPractice {
                     Text("前半から少しずつ伸ばすと入りやすいです")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                if model.suggestsRepeatingChunk {
-                    Text("もう一回で、この長さを固めよう")
-                        .font(.callout.bold())
+                        .font(.subheadline)
+                        .foregroundStyle(AppPalette.inkSoft.color)
                 }
             }
-        } else {
-            VStack(alignment: .leading, spacing: 12) {
-                if let step = model.chunkStep {
-                    chunkHeader(step: step)
-                } else {
-                    Text(model.picked.isRetry ? "さっきの文をもう一度" : "\(model.progress.answeredCount + 1) 文目")
-                        .font(.subheadline.bold())
-                        .foregroundStyle(.tint)
-                }
-                Text(Array(repeating: "▢", count: model.wordCount).joined(separator: " "))
-                    .font(.title2)
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-                Text("\(model.wordCount) 語の文")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                meaning
-                status
-            }
+            // 次の文の結果で、点数の輪をもう一度 0 から伸ばす
+            .id(model.promptID)
+        case .ready, .preparing, .listening, .scoring:
+            prompt
         }
     }
 
-    /// 聞き取れても意味が分からないときの助け。ふだんは試験と同じく、聞くだけで始める (#21)
+    private var prompt: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if let step = model.chunkStep {
+                chunkHeader(step: step)
+            } else {
+                Text(model.picked.isRetry ? "さっきの文をもう一度" : "\(model.progress.answeredCount + 1) 文目")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(AppPalette.accentText.color)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(promptTitle)
+                    .font(.title.weight(.black))
+                    .accessibilityAddTraits(.isHeader)
+                if let promptDetail {
+                    Text(promptDetail)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(AppPalette.inkSoft.color)
+                }
+            }
+            WordSlots(count: model.wordCount)
+            meaning
+            if let notice = model.notice { noticeView(notice) }
+        }
+    }
+
+    private var promptTitle: String {
+        switch model.phase {
+        case .listening: "話してください"
+        case .scoring: "採点しています"
+        default: "聞いて、まねする"
+        }
+    }
+
+    private var promptDetail: String? {
+        guard model.phase == .listening else { return nil }
+        return model.recordingStyle == .hold ? "言い終わったら、指を離してください" : "言い終わると、自動で採点します"
+    }
+
+    /// 語数と、意味の助け。ふだんは試験と同じく、聞くだけで始める (#21)
     @ViewBuilder private var meaning: some View {
+        let words = Text("\(model.wordCount) 語の文")
+            .font(.subheadline.weight(.bold))
+            .foregroundStyle(AppPalette.inkSoft.color)
         if model.isMeaningShown {
-            Text("意味：" + model.sentence.japanese)
-                .font(.body)
+            VStack(alignment: .leading, spacing: 8) {
+                words
+                Text(model.sentence.japanese)
+                    .font(.body.weight(.medium))
+                    .accessibilityLabel("意味：" + model.sentence.japanese)
+            }
         } else {
-            Button("意味を見る") { model.showMeaning() }
-                .font(.subheadline)
-                .buttonStyle(.bordered)
-                .disabled(model.phase != .ready)
+            HStack {
+                words
+                Spacer()
+                Button("意味を見る") { model.showMeaning() }
+                    .buttonStyle(QuietButtonStyle())
+                    .disabled(model.phase != .ready)
+            }
         }
     }
 
     /// 区切って練習の段（いまどこまで伸ばしたか）
     private func chunkHeader(step: Int) -> some View {
         let count = model.sentence.chunks.count
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: 8) {
             Text("区切って練習 \(step + 1)/\(count)")
-                .font(.subheadline.bold())
-                .foregroundStyle(.tint)
-            ProgressView(value: Double(step + 1), total: Double(count))
-                .accessibilityHidden(true)
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(AppPalette.accentText.color)
+            HStack(spacing: 6) {
+                ForEach(0..<count, id: \.self) { index in
+                    Capsule()
+                        .fill((index <= step ? AppPalette.accentText : AppPalette.slot).color)
+                        .frame(height: 8)
+                }
+            }
+            .accessibilityHidden(true)
         }
     }
 
-    @ViewBuilder private var status: some View {
-        if model.phase == .listening {
-            Label(
-                model.recordingStyle == .hold ? "聞き取り中。言い終わったら指を離してください" : "聞き取り中。言い終わると自動で採点します",
-                systemImage: "waveform"
-            )
-            .font(.callout)
-        } else if model.phase == .scoring {
-            Label("採点しています", systemImage: "waveform")
-                .font(.callout)
-        } else if let notice = model.notice {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(notice.message)
-                    .font(.callout)
-                switch notice {
-                case .nothingHeard:
-                    Button("答えを見る") { model.revealAnswer() }
-                case .permissionDenied:
-                    Button("設定を開く") {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                    }
-                case .heldTooShort:
-                    Button("長押しせずに話す") { startTapRecording() }
-                case .listeningUnavailable, .listeningFailed:
-                    EmptyView()
+    private func noticeView(_ notice: PracticeViewModel.Notice) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(notice.message)
+                .font(.callout.weight(.medium))
+            switch notice {
+            case .nothingHeard:
+                Button("答えを見る") { model.revealAnswer() }
+            case .permissionDenied:
+                Button("設定を開く") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
+            case .heldTooShort:
+                Button("長押しせずに話す") { startTapRecording() }
+            case .listeningUnavailable, .listeningFailed:
+                EmptyView()
             }
-            .buttonStyle(.bordered)
-        } else {
-            Text(prefersTapRecording ? "聞いて、そのまままねして言ってください" : "聞いたら、ボタンを押しながらまねしてください")
-                .font(.callout)
         }
+        .buttonStyle(QuietButtonStyle())
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AppPalette.slot.color, in: RoundedRectangle(cornerRadius: 16))
     }
 
     // MARK: ボタン
 
-    private var controls: some View {
-        VStack(spacing: 10) {
-            if model.offersChunkPractice {
-                Button {
-                    model.startChunkPractice()
-                } label: {
-                    Label("区切って練習", systemImage: "square.split.2x1").frame(maxWidth: .infinity)
+    @ViewBuilder private var controls: some View {
+        switch model.phase {
+        case .ready, .preparing, .listening, .scoring:
+            // 押している途中で作り直されると指の動きを見失うので、4 つの状態で同じ部品を使う
+            micControls
+        case .result:
+            VStack(spacing: 10) {
+                playPills
+                if model.offersChunkPractice {
+                    Button {
+                        model.startChunkPractice()
+                    } label: {
+                        Label("区切って練習", systemImage: "square.split.2x1")
+                    }
+                    .buttonStyle(PillButtonStyle())
                 }
-                .buttonStyle(.bordered)
-            }
-            HStack(spacing: 10) {
-                Button {
-                    Task { await model.play() }
-                } label: {
-                    Label("聞く", systemImage: "speaker.wave.2.fill").frame(maxWidth: .infinity)
-                }
-                Button {
-                    Task { await model.play(slow: true) }
-                } label: {
-                    Label("ゆっくり", systemImage: "tortoise.fill").frame(maxWidth: .infinity)
-                }
-            }
-            .buttonStyle(.bordered)
-            .labelStyle(ControlLabelStyle(hidesIcon: dynamicTypeSize.isAccessibilitySize))
-            // 半分の幅に「ゆっくり」が収まり、2 つの高さがそろう大きさまでにする
-            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-            .disabled(!model.canPlay || !hasSentenceToPlay)
-
-            switch model.phase {
-            case .ready, .preparing, .listening, .scoring:
-                // 押している途中で作り直されると指の動きを見失うので、4 つの状態で同じ部品を使う
-                if usesTapControl { tapMicButton } else { holdMicButton }
-            case .result:
                 HStack(spacing: 10) {
-                    Button {
-                        model.tryAgain()
-                    } label: {
-                        Text("もう一回").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    Button {
-                        model.next()
-                    } label: {
-                        Text(model.hasNextChunk ? "次の区切りへ" : "次へ").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
+                    Button("もう一回") { model.tryAgain() }
+                        .buttonStyle(PillButtonStyle())
+                    Button(model.hasNextChunk ? "次の区切りへ" : "次の文へ") { model.next() }
+                        .buttonStyle(PillButtonStyle(isPrimary: true))
                 }
-            case .warmUpFinished:
-                Button {
-                    model.leaveWarmUpSummary()
-                } label: {
-                    Text("練習に戻る").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
+            }
+            .oneLineLabels()
+        case .warmUpFinished:
+            VStack(spacing: 10) {
+                playPills
+                Button("練習に戻る") { model.leaveWarmUpSummary() }
+                    .buttonStyle(PillButtonStyle(isPrimary: true))
+            }
+            .oneLineLabels()
+        }
+    }
+
+    /// 結果の画面の「聞く」と「ゆっくり」
+    private var playPills: some View {
+        HStack(spacing: 10) {
+            Button {
+                Task { await model.play() }
+            } label: {
+                Label("聞く", systemImage: "speaker.wave.2.fill")
+            }
+            Button {
+                Task { await model.play(slow: true) }
+            } label: {
+                Label("ゆっくり", systemImage: "tortoise.fill")
             }
         }
-        .font(.headline)
-        .lineLimit(1)
-        .minimumScaleFactor(0.6)
+        .buttonStyle(PillButtonStyle(minHeight: 48))
+        .labelStyle(ControlLabelStyle(hidesIcon: dynamicTypeSize.isAccessibilitySize))
+        // 半分の幅に「ゆっくり」が収まり、2 つの高さがそろう大きさまでにする
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .disabled(!model.canPlay || !hasSentenceToPlay)
+    }
+
+    /// 聞く・マイク・ゆっくり。特大の文字では、聞くボタンを上の段に分ける
+    private var micControls: some View {
+        VStack(spacing: 12) {
+            if dynamicTypeSize.isAccessibilitySize {
+                playPills.oneLineLabels()
+                micButton
+            } else {
+                HStack(alignment: .center, spacing: 0) {
+                    RoundPlayButton(title: "聞く", systemImage: "speaker.wave.2.fill", isPlaying: model.isSpeaking) {
+                        Task { await model.play() }
+                    }
+                    .frame(maxWidth: .infinity)
+                    micButton
+                    RoundPlayButton(title: "ゆっくり", systemImage: "tortoise.fill", isPlaying: false) {
+                        Task { await model.play(slow: true) }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .disabled(!model.canPlay)
+            }
+            Text(micTitle)
+                .font(.headline.weight(.heavy))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .accessibilityHidden(true)
+        }
     }
 
     // MARK: マイク
@@ -261,36 +353,39 @@ struct PracticeView: View {
         Task { await model.startListening() }
     }
 
-    @ViewBuilder private var tapMicButton: some View {
-        if model.phase == .listening {
-            Button {
-                model.finishListening()
-            } label: {
-                Label("言い終わった", systemImage: "stop.fill").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(.red)
-        } else {
-            Button {
-                startTapRecording()
-            } label: {
-                Label(model.phase == .scoring ? "採点中" : "マイクでまねする", systemImage: "mic.fill")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(model.phase != .ready)
+    @ViewBuilder private var micButton: some View {
+        if usesTapControl { tapMicButton } else { holdMicButton }
+    }
+
+    private var micFace: some View {
+        MicFace(
+            isRecording: model.phase == .listening,
+            isWaiting: model.phase == .preparing || model.phase == .scoring,
+            systemImage: micImage,
+            diameter: isShort || dynamicTypeSize.isAccessibilitySize ? 96 : 132
+        )
+    }
+
+    private var micImage: String {
+        switch model.phase {
+        case .listening: usesTapControl ? "stop.fill" : "waveform"
+        default: "mic.fill"
         }
     }
 
+    private var tapMicButton: some View {
+        Button {
+            if model.phase == .listening { model.finishListening() } else { startTapRecording() }
+        } label: {
+            micFace
+        }
+        .buttonStyle(.plain)
+        .disabled(model.phase == .preparing || model.phase == .scoring)
+        .accessibilityLabel(micTitle)
+    }
+
     private var holdMicButton: some View {
-        Label(shortHoldMicTitle, systemImage: model.phase == .listening ? "waveform" : "mic.fill")
-            .padding(.horizontal, 12)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 18)
-            .foregroundStyle(.white)
-            .background(model.phase == .listening ? Color.red : Color.accentColor, in: RoundedRectangle(cornerRadius: 14))
-            .opacity(model.phase == .preparing || model.phase == .scoring ? 0.6 : 1)
-            .contentShape(Rectangle())
+        micFace
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .updating($isHoldingMic) { _, isHolding, _ in isHolding = true }
@@ -299,24 +394,107 @@ struct PracticeView: View {
                 if isHolding { model.startHolding() } else { model.endHolding() }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(holdMicTitle)
+            .accessibilityLabel(micTitle)
             .accessibilityAddTraits(.isButton)
             // 音声コントロールなど、押し続けられない操作では 1 回で始める
             .accessibilityAction { startTapRecording() }
     }
 
-    /// 特大の文字では、録音中の文が 1 行に入らない。いちばん大事な「離すと採点」だけを出す
-    private var shortHoldMicTitle: String {
-        dynamicTypeSize.isAccessibilitySize && model.phase == .listening ? "離すと採点" : holdMicTitle
-    }
-
-    private var holdMicTitle: String {
+    private var micTitle: String {
         switch model.phase {
         case .preparing: "準備中"
-        case .listening: "話してください（離すと採点）"
+        case .listening: usesTapControl ? "言い終わった" : "離すと採点"
         case .scoring: "採点中"
-        case .ready, .result, .warmUpFinished: "押したまま話す"
+        case .ready, .result, .warmUpFinished: usesTapControl ? "マイクでまねする" : "押したまま話す"
         }
+    }
+}
+
+/// 丸いマイク。録音中は赤くなり、まわりの輪が広がる
+private struct MicFace: View {
+    let isRecording: Bool
+    /// 準備中・採点中
+    let isWaiting: Bool
+    let systemImage: String
+    let diameter: CGFloat
+
+    var body: some View {
+        Circle()
+            .fill((isRecording ? AppPalette.recording : AppPalette.blue).color)
+            .frame(width: diameter, height: diameter)
+            .overlay {
+                Image(systemName: systemImage)
+                    .font(.system(size: diameter * 0.42, weight: .bold))
+                    .foregroundStyle(AppPalette.onBlue.color)
+            }
+            .opacity(isWaiting ? 0.6 : 1)
+            .padding(12)
+            .background {
+                if isRecording {
+                    PulseRing()
+                } else {
+                    Circle().fill(AppPalette.halo.color)
+                }
+            }
+            .contentShape(Circle())
+    }
+}
+
+/// マイクの左右の、丸い「聞く」「ゆっくり」
+private struct RoundPlayButton: View {
+    let title: String
+    let systemImage: String
+    /// 読み上げ中（絵が動く）
+    let isPlaying: Bool
+    let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 24, weight: .bold))
+                    .symbolEffect(.variableColor.iterative, isActive: isPlaying)
+                    .foregroundStyle(AppPalette.accentText.color)
+                    .frame(width: 64, height: 64)
+                    .background(AppPalette.card.color, in: Circle())
+                Text(title)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(AppPalette.ink.color)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .opacity(isEnabled ? 1 : 0.45)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// 伏せた単語の枠。語数だけを見せる
+private struct WordSlots: View {
+    let count: Int
+
+    /// 長い文は枠を小さくして、札が伸びすぎないようにする
+    private var isLong: Bool { count > 8 }
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: isLong ? 5 : 4), spacing: 8) {
+            ForEach(0..<count, id: \.self) { _ in
+                RoundedRectangle(cornerRadius: isLong ? 8 : 12)
+                    .fill(AppPalette.slot.color)
+                    .strokeBorder(AppPalette.slotLine.color, lineWidth: 2)
+                    .frame(height: isLong ? 26 : 36)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+private extension View {
+    /// ボタンの文字を 1 行に収める
+    func oneLineLabels() -> some View {
+        lineLimit(1).minimumScaleFactor(0.6)
     }
 }
 
@@ -334,60 +512,116 @@ struct WarmUpSummaryView: View {
     let summary: WarmUpSummary
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("ウォームアップ完了")
-                .font(.title2.bold())
-            Text("\(summary.answeredCount) 回答えて、平均 \(summary.average) 点")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 20) {
+            ScoreHeader(
+                score: summary.average,
+                title: "準備完了！",
+                detail: "\(summary.answeredCount) 回答えた平均点"
+            )
             if let stumbled = summary.stumbled {
-                Text("今日つまずいた文")
-                    .font(.subheadline.bold())
-                    .foregroundStyle(.tint)
-                Text(stumbled.english)
-                    .font(.title3)
-                Text(stumbled.japanese)
-                    .font(.body)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("今日つまずいた文")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(AppPalette.accentText.color)
+                    Text(stumbled.english)
+                        .font(.title2.weight(.bold))
+                    Text(stumbled.japanese)
+                        .font(.body)
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(AppPalette.slot.color, in: RoundedRectangle(cornerRadius: 16))
                 Text("レッスンで一度使ってみましょう")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(AppPalette.inkSoft.color)
             } else {
                 Text("つまずいた文はありませんでした")
-                    .font(.body)
+                    .font(.body.weight(.medium))
             }
         }
     }
 }
 
-/// 点数・単語ごとの緑/赤・聞き取った文・日本語訳
+/// 点数の輪と、大きい一言。特大の文字では縦に並べる
+private struct ScoreHeader: View {
+    let score: Int
+    let title: String
+    let detail: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(spacing: 18))
+        layout {
+            ScoreRing(score: score)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.title2.weight(.black))
+                    .accessibilityAddTraits(.isHeader)
+                if !detail.isEmpty {
+                    Text(detail)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(AppPalette.inkSoft.color)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// 点数・一言・単語ごとの合否・日本語訳・聞き取った文
 struct AttemptResultView: View {
     let result: PracticeViewModel.AttemptResult
     let japanese: String
+    var hasNextChunk = false
+    var suggestsRepeating = false
+
+    private var headline: ResultHeadline {
+        ResultHeadline(
+            outcome: result.outcome,
+            score: result.grade.score,
+            missedCount: result.grade.hit.filter { !$0 }.count,
+            hasNextChunk: hasNextChunk,
+            suggestsRepeating: suggestsRepeating
+        )
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("\(result.grade.score) 点")
-                .font(.system(.largeTitle, design: .rounded).bold())
+        VStack(alignment: .leading, spacing: 16) {
+            ScoreHeader(score: result.grade.score, title: headline.title, detail: headline.detail)
             Text(Self.markedWords(result.grade))
-                .font(.title3)
-                .lineSpacing(6)
+                .font(.title2.weight(.bold))
+                .lineSpacing(8)
                 .accessibilityLabel(Self.spokenSummary(result.grade))
+            Text(japanese)
+                .font(.body.weight(.medium))
+                .accessibilityLabel("意味：" + japanese)
+            Rectangle()
+                .fill(AppPalette.slot.color)
+                .frame(height: 2)
             Text("あなた：" + (result.heard.isEmpty ? "（答えを見ました）" : result.heard))
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Text("意味：" + japanese)
-                .font(.body)
+                .foregroundStyle(AppPalette.inkSoft.color)
         }
     }
 
-    /// 言えた単語は緑、落ちた単語は赤と下線（色だけに頼らない）
+    /// 言えた単語は緑の文字、落ちた単語は珊瑚色の地と下線（色だけに頼らない）
     static func markedWords(_ grade: GradeResult) -> AttributedString {
         var text = AttributedString()
         for (index, word) in grade.words.enumerated() {
             if index > 0 { text += AttributedString(" ") }
-            var part = AttributedString(word)
-            part.backgroundColor = (grade.hit[index] ? Color.green : Color.red).opacity(0.25)
-            if !grade.hit[index] { part.underlineStyle = .single }
+            let isHit = grade.hit[index]
+            // 地の色が文字にくっつかないよう、落ちた単語の左右に細い空白を入れる
+            var part = AttributedString(isHit ? word : "\u{2009}\(word)\u{2009}")
+            if isHit {
+                part.foregroundColor = AppPalette.hit.color
+            } else {
+                part.foregroundColor = AppPalette.ink.color
+                part.backgroundColor = AppPalette.missWash.color
+                part.underlineStyle = Text.LineStyle(pattern: .solid, color: AppPalette.missLine.color)
+            }
             text += part
         }
         return text

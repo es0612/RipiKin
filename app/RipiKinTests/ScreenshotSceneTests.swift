@@ -21,6 +21,18 @@ struct ScreenshotSceneTests {
         #expect(await played(.ready).phase == .ready)
     }
 
+    @Test func 話している場面は録音中で止まる() async throws {
+        let (model, listener) = ScreenshotScene.listening.makeModel(suiteName: "ScreenshotSceneTests.\(UUID().uuidString)")
+        let playing = Task { await ScreenshotScene.listening.play(model, listener: listener) }
+        while model.phase != .listening { await Task.yield() }
+        listener.keepsListening = false
+        await playing.value
+        guard case .result = model.phase else {
+            Issue.record("録音を終えても結果に進まない")
+            return
+        }
+    }
+
     @Test func 結果の場面には言えた単語と落ちた単語の両方がある() async throws {
         let model = await played(.result)
         guard case .result(let result) = model.phase else {
