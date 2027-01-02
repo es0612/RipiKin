@@ -8,6 +8,7 @@ struct PracticeView: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControlEnabled
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.colorScheme) private var colorScheme
     /// 指が離れたときだけでなく、着信などで操作が中断されたときも false に戻る
     @GestureState private var isHoldingMic = false
     /// 合格した回数（手ざわりを返すきっかけ）
@@ -25,19 +26,23 @@ struct PracticeView: View {
             ScrollView {
                 VStack(spacing: 20) {
                     LevelStatusView(progress: model.progress)
+                        // 文字が最大でも、下の練習の札が最初の画面に入るようにする
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                         .padding(.horizontal, AppMetrics.side)
                         .padding(.top, 4)
                         .padding(.bottom, 20)
                         // 下に引っぱったときも、上の帯が青いままつながる
                         .background(AppPalette.header.color.padding(.top, -1000))
-                    if dynamicTypeSize.isAccessibilitySize {
-                        largeWarmUpBar.padding(.horizontal, AppMetrics.side)
-                    }
                     stage
                         .padding(24)
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                         .background(AppPalette.card.color, in: RoundedRectangle(cornerRadius: AppMetrics.cardRadius))
                         .padding(.horizontal, AppMetrics.side)
+                    if dynamicTypeSize.isAccessibilitySize {
+                        largeWarmUpBar
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                            .padding(.horizontal, AppMetrics.side)
+                    }
                 }
                 .padding(.bottom, 12)
             }
@@ -50,11 +55,14 @@ struct PracticeView: View {
                     .padding(.top, 12)
                     .padding(.bottom, 12)
                     .frame(maxWidth: .infinity)
+                    .foregroundStyle(AppPalette.ink.color)
                     .background(AppPalette.page.color)
+                    .overlay(alignment: .top) { scrollFade }
             }
             .navigationTitle("リピ筋")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(AppPalette.header.color, for: .navigationBar)
+            // 上のバーの中は暗い表示の扱いになるので、帯と同じ色を画面の表示に合わせて渡す
+            .toolbarBackground(AppPalette.header.color(in: colorScheme), for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar { warmUpItems }
@@ -73,6 +81,19 @@ struct PracticeView: View {
         }
     }
 
+    /// 札の続きがあるとき、操作のボタンの手前でなだらかに消す（まっすぐ切れて見えないように）
+    private var scrollFade: some View {
+        LinearGradient(
+            colors: [AppPalette.page.color.opacity(0), AppPalette.page.color],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .frame(height: 28)
+        .offset(y: -28)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
     /// ウォームアップの終わりにつまずいた文が無ければ、聞く文も無い
     private var hasSentenceToPlay: Bool {
         if case .warmUpFinished(let summary) = model.phase { summary.stumbled != nil } else { true }
@@ -83,7 +104,7 @@ struct PracticeView: View {
     /// ふだんは上の帯に置く。上の帯の文字は大きくならないので、特大の文字では画面の中に出す
     @ToolbarContentBuilder private var warmUpItems: some ToolbarContent {
         if let warmUp = model.warmUp {
-            ToolbarItem(placement: .topBarLeading) {
+            barItem(.topBarLeading) {
                 Text(timerInterval: warmUp.startedAt...warmUp.endsAt, countsDown: true)
                     .font(.headline.monospacedDigit())
                     .foregroundStyle(AppPalette.onHeader.color)
@@ -91,24 +112,38 @@ struct PracticeView: View {
                     .accessibilityLabel("レッスン前の残り時間")
             }
             if !dynamicTypeSize.isAccessibilitySize {
-                ToolbarItem(placement: .topBarTrailing) {
+                barItem(.topBarTrailing) {
                     Button("終わる") { model.finishWarmUp() }
-                        .font(.subheadline.weight(.bold))
-                        .tint(AppPalette.onHeader.color)
+                        .buttonStyle(BarButtonStyle())
                         .disabled(!model.canPlay)
                 }
             }
         } else if model.canStartWarmUp, !dynamicTypeSize.isAccessibilitySize {
-            ToolbarItem(placement: .topBarTrailing) {
+            barItem(.topBarTrailing) {
                 Button {
                     model.startWarmUp()
                 } label: {
-                    Label("レッスン前 5 分", systemImage: "timer")
-                        .labelStyle(.titleAndIcon)
-                        .font(.subheadline.weight(.bold))
+                    // Label にすると、上のバーでは絵だけになり意味が伝わらない
+                    HStack(spacing: 5) {
+                        Image(systemName: "timer")
+                        Text("レッスン前 5 分")
+                    }
                 }
-                .tint(AppPalette.onHeader.color)
+                .buttonStyle(BarButtonStyle())
             }
+        }
+    }
+
+    /// iOS 26 の上のバーが付ける丸い地を消し、帯の色の上にそのまま置く
+    @ToolbarContentBuilder private func barItem(
+        _ placement: ToolbarItemPlacement,
+        @ViewBuilder content: () -> some View
+    ) -> some ToolbarContent {
+        if #available(iOS 26.0, *) {
+            ToolbarItem(placement: placement, content: content)
+                .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: placement, content: content)
         }
     }
 
@@ -323,18 +358,21 @@ struct PracticeView: View {
                         Task { await model.play() }
                     }
                     .frame(maxWidth: .infinity)
+                    .disabled(!model.canPlay)
+                    // マイクは止めない（録音中に止めると、押している指の動きが切れる）
                     micButton
                     RoundPlayButton(title: "ゆっくり", systemImage: "tortoise.fill", isPlaying: false) {
                         Task { await model.play(slow: true) }
                     }
                     .frame(maxWidth: .infinity)
+                    .disabled(!model.canPlay)
                 }
-                .disabled(!model.canPlay)
             }
             Text(micTitle)
                 .font(.headline.weight(.heavy))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 .accessibilityHidden(true)
         }
     }

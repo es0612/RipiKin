@@ -25,6 +25,7 @@ struct AppPaletteTests {
         Pair(name: "青の上の文字", front: AppPalette.onBlue, back: AppPalette.blue),
         Pair(name: "帯の文字", front: AppPalette.onHeader, back: AppPalette.header),
         Pair(name: "帯の補助", front: AppPalette.onHeaderSoft, back: AppPalette.header),
+        Pair(name: "帯のボタンの文字", front: AppPalette.onHeader, back: AppPalette.headerButton),
         Pair(name: "言えた単語/札", front: AppPalette.hit, back: AppPalette.card),
         Pair(name: "落ちた単語", front: AppPalette.ink, back: AppPalette.missWash),
         Pair(name: "録音中の絵", front: AppPalette.onBlue, back: AppPalette.recording),

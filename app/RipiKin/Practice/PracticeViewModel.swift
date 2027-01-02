@@ -61,7 +61,7 @@ final class PracticeViewModel {
     /// 言い終わると同時に指を離しても語尾が切れないよう、離したあとも録る秒数
     static let releaseTail: TimeInterval = 0.4
     /// 全文がこの点数未満なら「区切って練習」を出す
-    static let chunkOfferScore = 60
+    nonisolated static let chunkOfferScore = 60
     /// 区切って練習で、この点数未満なら同じ長さをもう一回すすめる（次へ進むこともできる）
     static let chunkRepeatScore = 70
 

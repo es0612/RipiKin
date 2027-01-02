@@ -58,6 +58,31 @@ struct QuietButtonStyle: ButtonStyle {
     }
 }
 
+/// 上の帯の中の小さいボタン
+struct BarButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Face(configuration: configuration)
+    }
+
+    private struct Face: View {
+        let configuration: Configuration
+        @Environment(\.isEnabled) private var isEnabled
+
+        var body: some View {
+            configuration.label
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(AppPalette.onHeader.color)
+                .lineLimit(1)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 34)
+                .background(AppPalette.headerButton.color, in: Capsule())
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+                .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.45)
+        }
+    }
+}
+
 /// レベルの数だけ板が付いたダンベル。レベルが上がると 1 組増える
 struct DumbbellView: View {
     let level: Int

@@ -19,6 +19,11 @@ struct Tone: Equatable, Sendable {
         let (light, dark) = (light, dark)
         return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
     }
+
+    /// 表示を指定して決めた色。まわりの表示の切り替えに引きずられたくない場所で使う
+    func color(in scheme: ColorScheme) -> Color {
+        Color(uiColor: UIColor(hex: scheme == .dark ? dark : light))
+    }
 }
 
 /// アプリの色はここだけで決める。元はアイコン（青い地・白い吹き出し・青いダンベル）。
@@ -42,6 +47,8 @@ enum AppPalette {
 
     /// 上の帯（レベルの札）
     static let header = Tone(light: 0x1F5FE0, dark: 0x1B49AD)
+    /// 帯の中の小さいボタン
+    static let headerButton = Tone(light: 0x164AB5, dark: 0x143A8C)
     static let onHeader = Tone(0xFFFFFF)
     static let onHeaderSoft = Tone(0xE3ECFF)
     /// 80 点に届かなかった回の棒
