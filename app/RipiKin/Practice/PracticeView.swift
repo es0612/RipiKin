@@ -118,7 +118,8 @@ struct PracticeView: View {
                         .disabled(!model.canPlay)
                 }
             }
-        } else if model.canStartWarmUp, !dynamicTypeSize.isAccessibilitySize {
+        } else if !dynamicTypeSize.isAccessibilitySize {
+            // 録音中も消さずに薄くする。消すと、録音のたびに題名が左から真ん中へ動く
             barItem(.topBarTrailing) {
                 Button {
                     model.startWarmUp()
@@ -130,6 +131,7 @@ struct PracticeView: View {
                     }
                 }
                 .buttonStyle(BarButtonStyle())
+                .disabled(!model.canStartWarmUp)
             }
         }
     }
